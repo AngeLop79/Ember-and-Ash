@@ -26,6 +26,7 @@ export async function GET(request: Request) {
           ', ' ORDER BY oi.id
         ) FROM order_items oi WHERE oi.order_id = o.id) AS items,
         o.total, o.order_type AS type, o.pickup_time AS "pickupTime",
+        to_char(o.fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate",
         o.status, o.created_at AS time,
         o.customer_phone AS phone, n.status AS "whatsappStatus"
        FROM orders o

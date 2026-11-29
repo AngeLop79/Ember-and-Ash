@@ -4,12 +4,12 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/store/cartStore";
 import { useAuthStore } from "@/store/authStore";
+import { formatFulfillmentDate, isValidFulfillmentDate } from "@/lib/orderDate";
 import {
   formatPrice,
   buildWhatsAppOrderMessage,
   getWhatsAppUrl,
 } from "@/lib/utils";
-import { RESTAURANT_INFO } from "@/lib/data";
 import { CustomerInfo } from "@/types";
 import {
   ShoppingBag,
@@ -38,6 +38,9 @@ type Step = "cart" | "details" | "payment" | "confirm";
 
 export default function OrderPage() {
   const whatsappEnabled = useFeatureStore((state) => state.whatsappOrderNotifications);
+  const acceptingOrders = useFeatureStore((state) => state.acceptingOrders);
+  const fulfillmentDate = useFeatureStore((state) => state.fulfillmentDate);
+  const orderSettingsLoaded = useFeatureStore((state) => state.orderSettingsLoaded);
   const router = useRouter();
   const { items, updateQuantity, removeItem, subtotal, clearCart } =
     useCartStore();
@@ -58,25 +61,17 @@ export default function OrderPage() {
   });
   const [orderId, setOrderId] = useState("");
   const [publicCode, setPublicCode] = useState("");
+  const [orderFulfillmentDate, setOrderFulfillmentDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [whatsappConsent, setWhatsappConsent] = useState<boolean | null>(null);
   const [notificationMessage, setNotificationMessage] = useState("");
   const requestRef = useRef<{ body: string; key: string } | null>(null);
-  const [now, setNow] = useState(() => new Date());
   const [paymentDetails, setPaymentDetails] = useState({
     cardNumber: "",
     expiry: "",
     cvv: "",
     cardholderName: "",
   });
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(new Date());
-    }, 60000);
-
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     if (hasHydrated && (!isAuthenticated || !user?.phone || !normalizeItalianPhone(user.phone))) {
@@ -86,23 +81,11 @@ export default function OrderPage() {
 
   const sub = subtotal();
   const total = sub;
+  const canAcceptOrders = orderSettingsLoaded && acceptingOrders;
+  const orderAvailabilityMessage = orderSettingsLoaded
+    ? "Gli ordini sono temporaneamente sospesi."
+    : "Verifica della disponibilità degli ordini in corso.";
 
-  const currentLagosHour = Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Africa/Lagos",
-      hour: "2-digit",
-      hour12: false,
-    }).format(now),
-  );
-  const lagosDay = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Africa/Lagos",
-    weekday: "short",
-  }).format(now);
-  const isWeekend = lagosDay === "Sat" || lagosDay === "Sun";
-  const closingHour = isWeekend
-    ? RESTAURANT_INFO.closingHour.weekend
-    : RESTAURANT_INFO.closingHour.weekday;
-  const isRestaurantClosed = currentLagosHour >= closingHour;
   const showPaymentStep =
     ENABLED_PAYMENT_METHODS.length > 1 || paymentMethod !== "cash";
   const orderTypeOptions: {
@@ -161,8 +144,8 @@ export default function OrderPage() {
       toast.error("Inserisci un numero di telefono italiano valido con prefisso +39.");
       return;
     }
-    if (isRestaurantClosed) {
-      toast.error("Per oggi siamo chiusi. Riprova domani.");
+    if (!canAcceptOrders) {
+      toast.error(orderAvailabilityMessage);
       return;
     }
 
@@ -245,9 +228,13 @@ export default function OrderPage() {
           !("publicCode" in result) || typeof result.publicCode !== "string") {
         throw new Error("Il server non ha restituito il codice dell’ordine.");
       }
+      if (!("fulfillmentDate" in result) || !isValidFulfillmentDate(result.fulfillmentDate)) {
+        throw new Error("Il server non ha restituito la data di evasione.");
+      }
 
       setOrderId(result.id);
       setPublicCode(result.publicCode);
+      setOrderFulfillmentDate(result.fulfillmentDate);
       setNotificationMessage(
         "notification" in result && typeof result.notification === "string"
           ? result.notification
@@ -269,6 +256,10 @@ export default function OrderPage() {
 
   const handleWhatsApp = () => {
     if (!guardWhatsAppAccess()) return;
+    if (!canAcceptOrders) {
+      toast.error(orderAvailabilityMessage);
+      return;
+    }
     if (orderType === "pickup" && !isPickupTime(pickupTime)) {
       toast.error("Seleziona un orario di ritiro.");
       return;
@@ -279,6 +270,7 @@ export default function OrderPage() {
       orderType === "dine-in" ? "dine-in" : "pickup",
       customer.name,
       orderType === "pickup" ? pickupTime : null,
+      fulfillmentDate,
     );
     window.open(getWhatsAppUrl(msg), "_blank");
   };
@@ -343,6 +335,9 @@ export default function OrderPage() {
           </h1>
           <p style={{ color: "#D4A843", marginBottom: "16px" }} role="status">
             In attesa di conferma delle cucine!. {whatsappEnabled && notificationMessage}
+          </p>
+          <p style={{ color: "#F5EDD8", marginBottom: "12px", fontWeight: 600 }}>
+            Data di evasione: {formatFulfillmentDate(orderFulfillmentDate || fulfillmentDate)}
           </p>
           {orderType === "pickup" && pickupTime && (
             <p style={{ color: "#F5EDD8", marginBottom: "16px", fontWeight: 600 }}>
@@ -1014,7 +1009,7 @@ export default function OrderPage() {
                     />
                   </div>
                 </div>
-                {!showPaymentStep && isRestaurantClosed && (
+                {!canAcceptOrders && (
                   <p
                     role="status"
                     style={{
@@ -1023,7 +1018,7 @@ export default function OrderPage() {
                       marginTop: "20px",
                     }}
                   >
-                    Per oggi siamo chiusi. Riprova durante gli orari di apertura.
+                    {orderAvailabilityMessage}
                   </p>
                 )}
                 <div
@@ -1054,7 +1049,7 @@ export default function OrderPage() {
                       }
                     }}
                     disabled={
-                      !showPaymentStep && (isRestaurantClosed || loading)
+                      !showPaymentStep && (!canAcceptOrders || loading)
                     }
                     className="btn-ember"
                     style={{
@@ -1062,7 +1057,7 @@ export default function OrderPage() {
                       borderRadius: "10px",
                       fontSize: "14px",
                       opacity:
-                        !showPaymentStep && (isRestaurantClosed || loading)
+                        !showPaymentStep && (!canAcceptOrders || loading)
                           ? 0.6
                           : 1,
                     }}
@@ -1472,7 +1467,7 @@ export default function OrderPage() {
                   </span>
                 </label>}
 
-                {isRestaurantClosed && (
+                {!canAcceptOrders && (
                   <div
                     style={{
                       marginBottom: "20px",
@@ -1490,7 +1485,7 @@ export default function OrderPage() {
                         marginBottom: "4px",
                       }}
                     >
-                      Per oggi siamo chiusi
+                      {orderAvailabilityMessage}
                     </p>
                     <p
                       style={{
@@ -1499,8 +1494,7 @@ export default function OrderPage() {
                         lineHeight: "1.5",
                       }}
                     >
-                      Torna durante gli orari di apertura: saremo felici di
-                      occuparci del tuo ordine.
+                      Riprova più tardi, quando gli ordini saranno riattivati.
                     </p>
                   </div>
                 )}
@@ -1522,16 +1516,16 @@ export default function OrderPage() {
                   </button>
                   <button
                     onClick={handlePlaceOrder}
-                    disabled={isRestaurantClosed || loading}
+                    disabled={!canAcceptOrders || loading}
                     className="btn-ember"
                     style={{
                       padding: "12px 32px",
                       borderRadius: "10px",
                       fontSize: "14px",
                       flex: 1,
-                      opacity: isRestaurantClosed || loading ? 0.6 : 1,
+                      opacity: !canAcceptOrders || loading ? 0.6 : 1,
                       cursor:
-                        isRestaurantClosed || loading ? "not-allowed" : "pointer",
+                        !canAcceptOrders || loading ? "not-allowed" : "pointer",
                     }}
                   >
                     {loading ? "Salvataggio dell’ordine..." : "Invia l’ordine"}

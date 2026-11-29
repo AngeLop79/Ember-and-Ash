@@ -19,6 +19,9 @@ vm.runInNewContext(compiled, {
       };
     }
     if (name === "@/lib/utils") return { formatPrice: (amount) => `${amount}` };
+    if (name === "@/lib/orderDate") {
+      return { formatFulfillmentDate: (value) => value.split("-").reverse().join("/") };
+    }
     throw new Error(`Unexpected dependency: ${name}`);
   },
 });
@@ -31,10 +34,11 @@ test("WhatsApp template orders include pickup time without the former location l
     total: 500,
     type: "pickup",
     pickupTime: "19:30",
+    fulfillmentDate: "2026-12-12",
     status: "pending",
     paymentStatus: "pending",
   });
 
-  assert.equal(parameters[4], "Orario di ritiro: 19:30");
+  assert.equal(parameters[4], "Ritiro il 12/12/2026 · Orario di ritiro: 19:30");
   assert.doesNotMatch(parameters[4], /Ritiro in sede/);
 });

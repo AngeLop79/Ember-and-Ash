@@ -17,6 +17,8 @@ import {
   type PaymentMethod,
 } from "@/lib/orderConfig";
 import { isPickupTime } from "@/lib/pickupTimes";
+import { getOrderSettings } from "@/lib/orderSettings";
+import { formatFulfillmentDate } from "@/lib/orderDate";
 
 export const runtime = "nodejs";
 
@@ -116,6 +118,20 @@ function parseOrderRequest(value: unknown): OrderRequest | null {
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Origine non valida." }, { status: 403 });
+  }
+  try {
+    if (!(await getOrderSettings()).acceptingOrders) {
+      return Response.json(
+        { error: "Gli ordini sono temporaneamente sospesi." },
+        { status: 403 },
+      );
+    }
+  } catch (error) {
+    console.error("Failed to verify order availability.", error);
+    return Response.json(
+      { error: "Impossibile verificare la disponibilità degli ordini." },
+      { status: 503 },
+    );
   }
   let user;
   try {
@@ -217,18 +233,40 @@ export async function POST(request: Request) {
   const notify = whatsappOrderNotificationsEnabled() && order.whatsappConsent;
   let id = `EA-${randomBytes(8).toString("hex").toUpperCase()}`;
   const requestHash = createHash("sha256").update(JSON.stringify(order)).digest("hex");
-  let saved = { id, publicCode: "", total, subtotal, deliveryFee, status: "pending" };
+  let saved = {
+    id,
+    publicCode: "",
+    total,
+    subtotal,
+    deliveryFee,
+    status: "pending",
+    fulfillmentDate: "",
+  };
   let existing = false;
   let client: PoolClient | undefined;
 
   try {
     client = await getDb().connect();
     await client.query("BEGIN");
+    const settingsResult = await client.query<{
+      acceptingOrders: boolean;
+      fulfillmentDate: string;
+    }>(
+      `SELECT accepting_orders AS "acceptingOrders",
+         to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate"
+       FROM order_settings WHERE id = 1 FOR SHARE`,
+    );
+    const orderSettings = settingsResult.rows[0];
+    if (!orderSettings) {
+      throw new Error("Order settings have not been initialized.");
+    }
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${user.id}:${requestKey}`]);
     const previous = await client.query<{
-      id: string; publicCode: string; total: number; subtotal: number; deliveryFee: number; status: string; request_hash: string;
+      id: string; publicCode: string; total: number; subtotal: number; deliveryFee: number; status: string; request_hash: string; fulfillmentDate: string;
     }>(
-      `SELECT id, public_code AS "publicCode", total, subtotal, delivery_fee AS "deliveryFee", status, request_hash
+      `SELECT id, public_code AS "publicCode", total, subtotal,
+         delivery_fee AS "deliveryFee", status, request_hash,
+         to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate"
        FROM orders WHERE customer_id = $1 AND request_key = $2`, [user.id, requestKey],
     );
     if (previous.rows[0]) {
@@ -244,17 +282,30 @@ export async function POST(request: Request) {
         subtotal: previousOrder.subtotal,
         deliveryFee: previousOrder.deliveryFee,
         status: previousOrder.status,
+        fulfillmentDate: previousOrder.fulfillmentDate,
       };
       id = saved.id;
       existing = true;
     } else {
-      const inserted = await client.query<{ publicCode: string }>(
+      if (!orderSettings.acceptingOrders) {
+        await client.query("ROLLBACK");
+        return Response.json(
+          { error: "Gli ordini sono temporaneamente sospesi." },
+          { status: 403 },
+        );
+      }
+
+      const inserted = await client.query<{
+        publicCode: string;
+        fulfillmentDate: string;
+      }>(
         `INSERT INTO orders (
           id, customer_name, customer_phone, customer_email, customer_address,
-          order_type, pickup_time, subtotal, delivery_fee, total, payment_method,
-          customer_id, request_key, request_hash, whatsapp_consent_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        RETURNING public_code AS "publicCode"`,
+          order_type, pickup_time, fulfillment_date, subtotal, delivery_fee, total,
+          payment_method, customer_id, request_key, request_hash, whatsapp_consent_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        RETURNING public_code AS "publicCode",
+          to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate"`,
         [
           id,
           order.customer.name,
@@ -263,6 +314,7 @@ export async function POST(request: Request) {
           order.customer.address || null,
           order.type,
           order.pickupTime,
+          orderSettings.fulfillmentDate,
           subtotal,
           deliveryFee,
           total,
@@ -274,6 +326,7 @@ export async function POST(request: Request) {
         ],
       );
       saved.publicCode = inserted.rows[0].publicCode;
+      saved.fulfillmentDate = inserted.rows[0].fulfillmentDate;
 
       for (const item of pricedItems) {
         await client.query(
@@ -287,8 +340,8 @@ export async function POST(request: Request) {
       if (notify) {
         const orderTypeLabel =
           order.type === "pickup"
-            ? `Orario di ritiro: ${order.pickupTime}`
-            : "Consumo al ristorante";
+            ? `Ritiro il ${formatFulfillmentDate(orderSettings.fulfillmentDate)} · Orario di ritiro: ${order.pickupTime}`
+            : `Consumo al ristorante il ${formatFulfillmentDate(orderSettings.fulfillmentDate)}`;
         const parameters = [
           order.customer.name,
           id,

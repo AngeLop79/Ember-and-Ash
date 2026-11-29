@@ -7,8 +7,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { isPickupTime, PICKUP_TIMES } from "@/lib/pickupTimes";
+import { useFeatureStore } from "@/store/featureStore";
 
 export default function Cart() {
+  const acceptingOrders = useFeatureStore((state) => state.acceptingOrders);
+  const fulfillmentDate = useFeatureStore((state) => state.fulfillmentDate);
+  const orderSettingsLoaded = useFeatureStore((state) => state.orderSettingsLoaded);
   const { items, isOpen, closeCart, removeItem, updateQuantity, subtotal, itemCount } = useCartStore();
   const [pickupTime, setPickupTime] = useState("");
   const sub = subtotal();
@@ -22,11 +26,26 @@ export default function Cart() {
   }, [isOpen]);
 
   const handleWhatsAppOrder = () => {
+    if (!orderSettingsLoaded) {
+      toast.error("Verifica la disponibilità degli ordini.");
+      return;
+    }
+    if (!acceptingOrders) {
+      toast.error("Gli ordini sono temporaneamente sospesi.");
+      return;
+    }
     if (!isPickupTime(pickupTime)) {
       toast.error("Seleziona un orario di ritiro.");
       return;
     }
-    const msg = buildWhatsAppOrderMessage(items, total, "pickup", undefined, pickupTime);
+    const msg = buildWhatsAppOrderMessage(
+      items,
+      total,
+      "pickup",
+      undefined,
+      pickupTime,
+      fulfillmentDate,
+    );
     window.open(getWhatsAppUrl(msg), "_blank");
   };
 
@@ -200,16 +219,23 @@ export default function Cart() {
 
             <button
               onClick={handleWhatsAppOrder}
+              disabled={!orderSettingsLoaded || !acceptingOrders}
               style={{
                 width: "100%", padding: "12px", borderRadius: "10px",
-                fontSize: "14px", fontWeight: 600, cursor: "pointer",
+                fontSize: "14px", fontWeight: 600,
+                cursor: orderSettingsLoaded && acceptingOrders ? "pointer" : "not-allowed",
                 background: "#25D366", color: "white", border: "none",
                 display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
                 transition: "opacity 0.2s",
+                opacity: orderSettingsLoaded && acceptingOrders ? 1 : 0.5,
               }}
             >
               <MessageCircle size={18} />
-              Ordina su WhatsApp
+              {!orderSettingsLoaded
+                ? "Verifica ordini..."
+                : acceptingOrders
+                  ? "Ordina su WhatsApp"
+                  : "Ordini sospesi"}
             </button>
           </div>
         )}

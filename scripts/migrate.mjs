@@ -14,8 +14,9 @@ try {
   await client.query(await readFile(new URL("../database/migrations/20261027_google_auth.sql", import.meta.url), "utf8"));
   await client.query(await readFile(new URL("../database/migrations/20261030_order_accessories.sql", import.meta.url), "utf8"));
   await client.query(await readFile(new URL("../database/migrations/20261120_pickup_time.sql", import.meta.url), "utf8"));
+  await client.query(await readFile(new URL("../database/migrations/20261128_order_availability.sql", import.meta.url), "utf8"));
   await client.query("COMMIT");
-  console.log("Database ready: accounts, Google login, order accessories, order numbers, cash desk and WhatsApp notifications.");
+  console.log("Database ready: accounts, Google login, order accessories, order numbers, cash desk, WhatsApp notifications and order availability.");
 } catch (error) {
   await client.query("ROLLBACK");
   console.error("Database migration failed.", error);

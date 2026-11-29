@@ -66,6 +66,6 @@ export async function GET(
     items: order.items,
     type: order.order_type,
     pickupTime: order.pickup_time,
-    message: "Cu avi fami, si metta 'ntra fila!",
+    message: "Du porcu non si jetta nenta!",
   }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -24,6 +24,7 @@ function setup(fetchImpl, env = configured) {
   const order = {
     id: "EA-0123456789ABCDEF", publicCode: "A-042", customer: "Test",
     total: 1000, type: "pickup", address: null, status: "ready", paymentStatus: "paid",
+    fulfillmentDate: "2026-12-12",
     items: [{
       name: "Piatto", quantity: 2, unitPrice: 500, notes: "Poco sale",
       accessories: [{ id: "maionese", name: "Maionese", description: "" }],
@@ -65,6 +66,7 @@ function setup(fetchImpl, env = configured) {
       require: (name) => {
         if (name === "@/lib/utils") return { formatPrice: (cents) => `${(cents / 100).toFixed(2)} EUR` };
         if (name === "@/lib/orderDisplay") return loadLocal("lib/orderDisplay");
+        if (name === "@/lib/orderDate") return loadLocal("lib/orderDate");
         throw new Error(`Unexpected dependency ${name}`);
       },
     });

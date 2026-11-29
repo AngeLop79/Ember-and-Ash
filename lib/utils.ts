@@ -1,5 +1,6 @@
 import { CartItem } from "@/types";
 import { RESTAURANT_INFO } from "./data";
+import { formatFulfillmentDate } from "./orderDate";
 
 export function formatPrice(amount: number): string {
   // Keep server and browser formatting identical during hydration.
@@ -27,6 +28,7 @@ export function buildWhatsAppOrderMessage(
   type: "pickup" | "dine-in",
   customerName: string | undefined,
   pickupTime: string | null,
+  fulfillmentDate?: string,
 ): string {
   if (type === "pickup" && !pickupTime) {
     throw new Error("È necessario selezionare un orario di ritiro.");
@@ -45,11 +47,13 @@ export function buildWhatsAppOrderMessage(
     type === "pickup"
       ? `*Orario di ritiro: ${pickupTime}*`
       : "*Consumo al ristorante*";
+  const fulfillment =
+    fulfillmentDate ? `*Data di evasione: ${formatFulfillmentDate(fulfillmentDate)}*` : "";
 
   return encodeURIComponent(
     `Salve I ragazzi del sole!\n\nVorrei effettuare un ordine:\n\n${itemLines}\n\n*Totale: ${formatPrice(
       total,
-    )}*\n\n${orderType}${
+    )}*${fulfillment ? `\n\n${fulfillment}` : ""}\n\n${orderType}${
       customerName ? `\n\nNome: ${customerName}` : ""
     }\n\nConfermate il mio ordine, grazie!`,
   );

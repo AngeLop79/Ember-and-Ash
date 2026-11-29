@@ -1,5 +1,6 @@
 import { isAdminApiRequest } from "@/lib/adminApiAuth";
 import { changeOrder, OrderActionError } from "@/lib/cashDesk";
+import { getDb } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -57,6 +58,39 @@ export async function PATCH(
     console.error("Failed to update order status in PostgreSQL.", error);
     return Response.json(
       { error: "Impossibile aggiornare lo stato dell’ordine." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  if (!process.env.ADMIN_API_KEY) {
+    return Response.json(
+      { error: "La variabile ADMIN_API_KEY non è configurata sul server." },
+      { status: 503 },
+    );
+  }
+  if (!isAdminApiRequest(request)) {
+    return Response.json({ error: "Accesso non autorizzato." }, { status: 401 });
+  }
+
+  const { id } = await params;
+  try {
+    const result = await getDb().query("DELETE FROM orders WHERE id = $1", [id]);
+    if (!result.rowCount) {
+      return Response.json({ error: "Ordine non trovato." }, { status: 404 });
+    }
+    return Response.json(
+      { deleted: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("Failed to delete order from PostgreSQL.", error);
+    return Response.json(
+      { error: "Impossibile eliminare l’ordine." },
       { status: 500 },
     );
   }

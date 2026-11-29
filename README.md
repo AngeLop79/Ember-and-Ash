@@ -71,6 +71,10 @@ L'applicazione si collega a PostgreSQL dal server Next.js; il browser non accede
    Se l'app viene eseguita a sua volta in un container Compose, configura lì `DATABASE_URL` usando `db:5432` invece di `localhost:5434`.
 5. Per visualizzare e aggiornare gli ordini salvati, apri direttamente `/admin`: verrai indirizzato a `/admin/login`. Inserisci la chiave `ADMIN_API_KEY` configurata sul server e seleziona **Carica ordini dal database** nel pannello. Non serve un account cliente. Il server verifica la chiave e crea una sessione firmata di 8 ore in un cookie HttpOnly, Secure in produzione e SameSite Strict. La chiave non viene salvata nel browser. **Esci dall'amministrazione** cancella il cookie senza disconnettere il cliente; cambiare `ADMIN_API_KEY` invalida tutte le sessioni staff esistenti.
 
+   Nel riquadro **Impostazioni ordini** puoi bloccare o riattivare gli ordini e modificare la data di evasione. Gli ordini sono accettati per impostazione iniziale e la data predefinita è il 12 dicembre 2026; salvare una nuova data la applica anche agli ordini già registrati. Quando gli ordini sono bloccati, il sito disabilita l'invio e l'API rifiuta nuove richieste.
+
+   Ogni ordine può essere eliminato dal pannello dopo una conferma esplicita. L'eliminazione è definitiva e rimuove anche le relative righe e notifiche associate.
+
 La navigazione pubblica non mostra collegamenti amministrativi. L'area staff non mostra il carrello o il menu profilo clienti. Le API amministrative verificano la sessione server; continuano anche ad accettare la chiave tramite header Bearer per gli strumenti esterni. Questa separazione usa una chiave staff condivisa, non account amministrativi individuali: prima dell'uso in produzione occorrono autenticazione completa e protezioni contro i tentativi di accesso ripetuti.
 
 Il servizio Compose espone PostgreSQL solo su `127.0.0.1`. Il volume nominato conserva i dati tra un riavvio e l'altro: `docker compose down` non lo elimina. Per cancellare intenzionalmente i dati del database locale, esegui `docker compose down -v`.

@@ -1,5 +1,6 @@
 import type { OrderDetails } from "@/lib/orders";
 import { ORDER_TYPES, orderStatusLabel } from "@/lib/orderDisplay";
+import { formatFulfillmentDate } from "@/lib/orderDate";
 import { formatPrice } from "@/lib/utils";
 
 export const ORDER_TEMPLATE_NAMES = [
@@ -34,7 +35,7 @@ export function orderTemplateParameters(order: OrderDetails): string[] {
     ).join("; "),
     formatPrice(order.total),
     order.type === "pickup" && order.pickupTime
-      ? `Orario di ritiro: ${order.pickupTime}`
+      ? `Ritiro il ${formatFulfillmentDate(order.fulfillmentDate)} · Orario di ritiro: ${order.pickupTime}`
       : ORDER_TYPES[order.type],
     "Non previsto",
     `${orderStatusLabel(order.status, order.type)}; ${order.paymentStatus === "paid" ? "pagato" : order.status === "cancelled" ? "annullato" : "da pagare in cassa"}`,

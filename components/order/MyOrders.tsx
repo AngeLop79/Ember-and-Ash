@@ -8,6 +8,7 @@ import { notificationMessage, type NotificationStatus } from "@/lib/orderNotific
 import type { OrderStatus } from "@/types";
 import { useFeatureStore } from "@/store/featureStore";
 import { orderStatusLabel } from "@/lib/orderDisplay";
+import { formatFulfillmentDate } from "@/lib/orderDate";
 
 type PersonalOrder = {
   id: string;
@@ -18,6 +19,7 @@ type PersonalOrder = {
   subtotal: number;
   type: "delivery" | "pickup" | "dine-in";
   pickupTime: string | null;
+  fulfillmentDate: string;
   createdAt: string;
   paymentMethod: string;
   whatsappStatus: NotificationStatus | null;
@@ -111,9 +113,13 @@ export default function MyOrders() {
             <p style={{ color: "#8A7566", fontSize: "13px", marginBottom: "12px" }}>
               {new Date(order.createdAt).toLocaleString("it-IT")} · {TYPES[order.type]}
             </p>
+            <p style={{ color: "#D4A843", fontSize: "13px", marginBottom: "12px" }}>
+              {order.pickupTime ? "Data di ritiro" : "Data di evasione"}:{" "}
+              {formatFulfillmentDate(order.fulfillmentDate)}
+            </p>
             {order.pickupTime && (
               <p style={{ color: "#D4A843", fontSize: "13px", marginBottom: "12px" }}>
-                Ritiro previsto: {order.pickupTime}
+                Orario di ritiro: {order.pickupTime}
               </p>
             )}
             <ul style={{ paddingLeft: "18px", marginBottom: "16px" }}>

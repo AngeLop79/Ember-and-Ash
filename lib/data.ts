@@ -11,10 +11,6 @@ export const RESTAURANT_INFO = {
     weekday: "19:00  – 00:00",
     weekend: "10:00 – 23:00",
   },
-  closingHour: {
-    weekday: 22,
-    weekend: 23,
-  },
 };
 
 export const CATEGORIES = [
@@ -47,7 +43,7 @@ export const MENU_ITEMS: MenuItem[] = [
       "Panino caldo e fragrante farcito con soffritto di salsiccia sbriciolata e saporita, accompagnato da salse a scelta",
     price: 500,
     category: "grills",
-    image: "/images/menu/PaninoSoffritto.jpg",
+    image: "/images/menu/paninoSbriciolata.jpg",
     tags: ["grilled", "popular", "bestseller"],
     available: true,
     featured: true,

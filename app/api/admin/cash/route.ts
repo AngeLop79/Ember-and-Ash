@@ -16,6 +16,7 @@ export async function GET(request: Request) {
     const result = await getDb().query(
       `SELECT id, public_code AS "publicCode", customer_name AS customer,
        order_type AS type, pickup_time AS "pickupTime",
+       to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate",
        total, status, payment_status AS "paymentStatus",
        created_at AS "createdAt"
        FROM orders

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import { formatFulfillmentDate } from "@/lib/orderDate";
 import { ORDER_TYPES, PAYMENT_METHODS, orderStatusLabel } from "@/lib/orderDisplay";
 import type { OrderDetails as Order } from "@/lib/orders";
 import RefreshOrder from "@/components/order/RefreshOrder";
@@ -11,7 +12,11 @@ export default function OrderDetails({ order, staff = false }: { order: Order; s
       <h1 className="font-display" style={{ fontSize: "clamp(40px, 10vw, 72px)", color: "#D4A843", margin: "12px 0" }}>{order.publicCode}</h1>
       <p style={{ fontSize: "20px", marginBottom: "12px" }}>{order.customer}</p>
       <p style={{ color: "#D4A843", marginBottom: "12px" }}>{orderStatusLabel(order.status, order.type)}</p>
-      <p style={{ marginBottom: "16px" }}>{ORDER_TYPES[order.type]} · {order.createdAt.toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</p>
+      <p style={{ marginBottom: "12px" }}>{ORDER_TYPES[order.type]} · {order.createdAt.toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</p>
+      <p style={{ color: "#D4A843", marginBottom: "12px" }}>
+        {order.pickupTime ? "Data di ritiro" : "Data di evasione"}:{" "}
+        {formatFulfillmentDate(order.fulfillmentDate)}
+      </p>
       {order.pickupTime && <p style={{ color: "#D4A843", fontWeight: 700, marginBottom: "16px" }}>Orario di ritiro: {order.pickupTime}</p>}
       <div style={{ display: "grid", gap: "12px", marginBottom: "24px" }}>
         {order.items.map((item, index) => (
@@ -47,7 +52,7 @@ export default function OrderDetails({ order, staff = false }: { order: Order; s
         marginBottom: "18px",
         fontWeight: 700,
       }}>
-        Ammazzasti u porcu e ti chiudisti e de l'amici toi ti ne scordasti
+        Ammazzasti u porcu e ti chiudisti e de l&apos;amici toi ti ne scordasti!
       </p>
       <Link href={staff ? "/admin/cash" : "/tracking"} style={{ color: "#D4A843" }}>
         {staff ? "Torna alla cassa" : "Tutti i miei ordini"}

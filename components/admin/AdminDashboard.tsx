@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,9 +15,11 @@ import {
   XCircle,
   Bell,
   Flame,
+  Trash2,
 } from "lucide-react";
 import { CATEGORIES, MENU_ITEMS } from "@/lib/data";
 import { formatPrice } from "@/lib/utils";
+import { formatFulfillmentDate, isValidFulfillmentDate } from "@/lib/orderDate";
 import toast from "react-hot-toast";
 import { notificationMessage, type NotificationStatus } from "@/lib/orderNotifications";
 import { useFeatureStore } from "@/store/featureStore";
@@ -44,10 +46,16 @@ type AdminOrder = {
   total: number;
   type: string;
   pickupTime: string | null;
+  fulfillmentDate: string;
   status: OrderStatus;
   time: string;
   phone: string;
   whatsappStatus: NotificationStatus | null;
+};
+
+type AdminOrderSettings = {
+  acceptingOrders: boolean;
+  fulfillmentDate: string;
 };
 
 const RESERVATIONS = [
@@ -130,6 +138,7 @@ const ORDER_TYPE_LABELS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const whatsappEnabled = useFeatureStore((state) => state.whatsappOrderNotifications);
+  const setFeatureOrderSettings = useFeatureStore((state) => state.setOrderSettings);
   const bookingEnabled = reservationsEnabled();
   const router = useRouter();
   const [tab, setTab] = useState<AdminTab>("overview");
@@ -138,6 +147,15 @@ export default function AdminDashboard() {
   const [signingOut, setSigningOut] = useState(false);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [retryingNotification, setRetryingNotification] = useState<string | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState<string | null>(null);
+  const [orderSettings, setOrderSettings] = useState<AdminOrderSettings>({
+    acceptingOrders: true,
+    fulfillmentDate: "2026-12-12",
+  });
+  const [loadingOrderSettings, setLoadingOrderSettings] = useState(true);
+  const [orderSettingsLoaded, setOrderSettingsLoaded] = useState(false);
+  const [savingOrderSettings, setSavingOrderSettings] = useState(false);
+  const [orderSettingsError, setOrderSettingsError] = useState("");
 
   const totalRevenue = orders
     .filter((o) => o.status === "delivered")
@@ -147,6 +165,91 @@ export default function AdminDashboard() {
   const activeOrders = orders.filter(
     (o) => !["delivered", "cancelled"].includes(o.status),
   ).length;
+
+  useEffect(() => {
+    let active = true;
+    const loadSettings = async () => {
+      try {
+        const response = await fetch("/api/admin/order-settings", { cache: "no-store" });
+        if (response.status === 401) {
+          router.replace("/admin/login");
+          throw new Error("Sessione admin scaduta. Accedi nuovamente.");
+        }
+        const result = await response.json();
+        if (
+          !response.ok ||
+          typeof result.acceptingOrders !== "boolean" ||
+          !isValidFulfillmentDate(result.fulfillmentDate)
+        ) {
+          throw new Error(result.error || "Impossibile caricare le impostazioni degli ordini.");
+        }
+        const settings = {
+          acceptingOrders: result.acceptingOrders,
+          fulfillmentDate: result.fulfillmentDate,
+        };
+        if (active) {
+          setOrderSettings(settings);
+          setOrderSettingsLoaded(true);
+          setOrderSettingsError("");
+          setFeatureOrderSettings(settings.acceptingOrders, settings.fulfillmentDate);
+        }
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error
+            ? error.message
+            : "Impossibile caricare le impostazioni degli ordini.";
+          setOrderSettingsError(message);
+          toast.error(message);
+        }
+      } finally {
+        if (active) setLoadingOrderSettings(false);
+      }
+    };
+    void loadSettings();
+    return () => {
+      active = false;
+    };
+  }, [router, setFeatureOrderSettings]);
+
+  const saveOrderSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSavingOrderSettings(true);
+    try {
+      const response = await fetch("/api/admin/order-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderSettings),
+      });
+      if (response.status === 401) {
+        router.replace("/admin/login");
+        throw new Error("Sessione admin scaduta. Accedi nuovamente.");
+      }
+      const result = await response.json();
+      if (
+        !response.ok ||
+        typeof result.acceptingOrders !== "boolean" ||
+        !isValidFulfillmentDate(result.fulfillmentDate)
+      ) {
+        throw new Error(result.error || "Impossibile salvare le impostazioni degli ordini.");
+      }
+      const saved = {
+        acceptingOrders: result.acceptingOrders,
+        fulfillmentDate: result.fulfillmentDate,
+      };
+      setOrderSettings(saved);
+      setOrderSettingsError("");
+      setFeatureOrderSettings(saved.acceptingOrders, saved.fulfillmentDate);
+      toast.success("Impostazioni ordini aggiornate.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Impossibile salvare le impostazioni degli ordini.",
+      );
+    } finally {
+      setSavingOrderSettings(false);
+    }
+  };
 
   const loadOrders = async () => {
     setLoadingOrders(true);
@@ -203,6 +306,40 @@ export default function AdminDashboard() {
           ? error.message
           : "Impossibile aggiornare lo stato dell’ordine.",
       );
+    }
+  };
+
+  const deleteOrder = async (order: AdminOrder) => {
+    if (
+      !window.confirm(
+        `Eliminare definitivamente l’ordine ${order.publicCode}? Questa operazione non può essere annullata.`,
+      )
+    ) {
+      return;
+    }
+
+    setDeletingOrder(order.id);
+    try {
+      const response = await fetch(
+        `/api/admin/orders/${encodeURIComponent(order.id)}`,
+        { method: "DELETE" },
+      );
+      if (response.status === 401) {
+        router.replace("/admin/login");
+        throw new Error("Sessione admin scaduta. Accedi nuovamente.");
+      }
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Impossibile eliminare l’ordine.");
+      }
+      setOrders((current) => current.filter((item) => item.id !== order.id));
+      toast.success("Ordine eliminato.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Impossibile eliminare l’ordine.",
+      );
+    } finally {
+      setDeletingOrder(null);
     }
   };
 
@@ -335,20 +472,31 @@ export default function AdminDashboard() {
                 alignItems: "center",
                 gap: "6px",
                 fontSize: "12px",
-                color: "#25D366",
+                color: !orderSettingsLoaded
+                  ? "#8A7566"
+                  : orderSettings.acceptingOrders
+                    ? "#25D366"
+                    : "#F87171",
               }}
             >
               <span
-                className="pulse-ember"
                 style={{
                   width: "7px",
                   height: "7px",
                   borderRadius: "50%",
-                  background: "#25D366",
+                  background: !orderSettingsLoaded
+                    ? "#8A7566"
+                    : orderSettings.acceptingOrders
+                      ? "#25D366"
+                      : "#F87171",
                   display: "inline-block",
                 }}
               />
-              Ristorante aperto
+              {!orderSettingsLoaded
+                ? "Stato ordini non disponibile"
+                : orderSettings.acceptingOrders
+                  ? "Ordini consentiti"
+                  : "Ordini bloccati"}
             </div>
             <button
               style={{
@@ -398,6 +546,75 @@ export default function AdminDashboard() {
           flex: 1,
         }}
       >
+        <form
+          onSubmit={saveOrderSettings}
+          className="card"
+          style={{
+            display: "flex",
+            alignItems: "flex-end",
+            gap: "16px",
+            flexWrap: "wrap",
+            margin: "24px 0",
+            padding: "20px",
+          }}
+        >
+          <div style={{ flex: "1 1 240px" }}>
+            <p className="section-label">Impostazioni ordini</p>
+            <h2 className="font-display" style={{ fontSize: "22px", margin: "8px 0" }}>
+              Data di evasione
+            </h2>
+            <p style={{ color: "#8A7566", fontSize: "13px" }}>
+              La data scelta viene applicata anche a tutti gli ordini già registrati.
+            </p>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: "10px", minHeight: "44px" }}>
+            <input
+              type="checkbox"
+              checked={orderSettings.acceptingOrders}
+              disabled={!orderSettingsLoaded || loadingOrderSettings || savingOrderSettings}
+              onChange={(event) =>
+                setOrderSettings((current) => ({
+                  ...current,
+                  acceptingOrders: event.target.checked,
+                }))
+              }
+            />
+            Accetta ordini
+          </label>
+          <label style={{ display: "grid", gap: "6px", minWidth: "180px" }}>
+            <span>Data evento</span>
+            <input
+              className="input-field"
+              type="date"
+              required
+              value={orderSettings.fulfillmentDate}
+              disabled={!orderSettingsLoaded || loadingOrderSettings || savingOrderSettings}
+              onChange={(event) =>
+                setOrderSettings((current) => ({
+                  ...current,
+                  fulfillmentDate: event.target.value,
+                }))
+              }
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn-ember"
+            disabled={!orderSettingsLoaded || loadingOrderSettings || savingOrderSettings}
+          >
+            {loadingOrderSettings
+              ? "Caricamento..."
+              : savingOrderSettings
+                ? "Salvataggio..."
+                : "Salva impostazioni"}
+          </button>
+          {orderSettingsError && (
+            <p role="alert" style={{ flexBasis: "100%", color: "#FCA5A5" }}>
+              {orderSettingsError}
+            </p>
+          )}
+        </form>
+
         {/* Tabs */}
         <div
           style={{
@@ -888,9 +1105,13 @@ export default function AdminDashboard() {
                         <p style={{ fontSize: "13px", color: "#8A7566" }}>
                           {order.items}
                         </p>
+                        <p style={{ fontSize: "13px", color: "#D4A843", marginTop: "4px" }}>
+                          {order.pickupTime ? "Data di ritiro" : "Data di evasione"}:{" "}
+                          {formatFulfillmentDate(order.fulfillmentDate)}
+                        </p>
                         {order.pickupTime && (
                           <p style={{ fontSize: "13px", color: "#D4A843", marginTop: "4px" }}>
-                            Ritiro previsto: {order.pickupTime}
+                            Orario di ritiro: {order.pickupTime}
                           </p>
                         )}
                         <p
@@ -1005,6 +1226,27 @@ export default function AdminDashboard() {
                               Annulla
                             </button>
                           )}
+                          <button
+                            onClick={() => deleteOrder(order)}
+                            disabled={deletingOrder !== null}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "6px",
+                              padding: "6px 14px",
+                              borderRadius: "6px",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              background: "transparent",
+                              color: "#F87171",
+                              border: "1px solid rgba(248,113,113,0.3)",
+                              cursor: deletingOrder !== null ? "wait" : "pointer",
+                              opacity: deletingOrder !== null ? 0.6 : 1,
+                            }}
+                          >
+                            <Trash2 size={14} />
+                            {deletingOrder === order.id ? "Eliminazione..." : "Elimina ordine"}
+                          </button>
                         </div>
                       </div>
                     </div>

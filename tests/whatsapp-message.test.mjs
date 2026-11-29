@@ -14,6 +14,11 @@ vm.runInNewContext(compiled, {
   encodeURIComponent,
   require: (name) => {
     if (name === "./data") return { RESTAURANT_INFO: { whatsapp: "+390000000000" } };
+    if (name === "./orderDate") {
+      return {
+        formatFulfillmentDate: (value) => value.split("-").reverse().join("/"),
+      };
+    }
     throw new Error(`Unexpected dependency: ${name}`);
   },
 });
@@ -30,6 +35,7 @@ test("WhatsApp order text preserves separate customizations and totals without e
       type,
       "Mario",
       type === "pickup" ? "19:30" : null,
+      "2026-12-12",
     );
     const text = decodeURIComponent(encoded);
     assert.doesNotMatch(text, /\p{Extended_Pictographic}|\uFFFD|\uFE0F/u);
@@ -37,6 +43,7 @@ test("WhatsApp order text preserves separate customizations and totals without e
     assert.match(text, /Personalizzazioni gratuite: Maionese/);
     assert.match(text, /Personalizzazioni gratuite: Ketchup/);
     assert.ok(text.includes("*Totale: 10,00\u00a0€*"));
+    assert.match(text, /\*Data di evasione: 12\/12\/2026\*/);
     assert.match(text, /Nome: Mario/);
     assert.ok(text.includes(type === "pickup" ? "*Orario di ritiro: 19:30*" : "*Consumo al ristorante*"));
     const url = new URL(exports.getWhatsAppUrl(encoded));

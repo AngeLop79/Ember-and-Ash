@@ -1,10 +1,24 @@
 import { whatsappOrderNotificationsEnabled } from "@/lib/features";
+import { getOrderSettings } from "@/lib/orderSettings";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export function GET() {
-  return Response.json(
-    { whatsappOrderNotifications: whatsappOrderNotificationsEnabled() },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+export async function GET() {
+  try {
+    const settings = await getOrderSettings();
+    return Response.json(
+      {
+        whatsappOrderNotifications: whatsappOrderNotificationsEnabled(),
+        ...settings,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("Failed to load public features and order settings.", error);
+    return Response.json(
+      { error: "Impossibile caricare le impostazioni del sito." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }

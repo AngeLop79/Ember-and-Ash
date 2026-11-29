@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
+import { formatFulfillmentDate } from "@/lib/orderDate";
 import { ORDER_TYPES, PAYMENT_METHODS, orderStatusLabel, isOrderCollectable } from "@/lib/orderDisplay";
 import type { OrderStatus } from "@/types";
 
@@ -13,6 +14,7 @@ type CashOrder = {
   customer: string;
   type: keyof typeof ORDER_TYPES;
   pickupTime: string | null;
+  fulfillmentDate: string;
   total: number;
   status: OrderStatus;
   paymentStatus: string;
@@ -83,7 +85,11 @@ export default function CashDesk() {
               <strong style={{ fontSize: "32px", color: "#D4A843" }}>{order.publicCode}</strong>
               <p>{order.customer}</p>
               <p style={{ color: "#8A7566", fontSize: "13px" }}>{ORDER_TYPES[order.type]} · {new Date(order.createdAt).toLocaleString("it-IT")}</p>
-              {order.pickupTime && <p style={{ color: "#D4A843", fontSize: "13px" }}>Ritiro previsto: {order.pickupTime}</p>}
+              <p style={{ color: "#D4A843", fontSize: "13px" }}>
+                {order.pickupTime ? "Data di ritiro" : "Data di evasione"}:{" "}
+                {formatFulfillmentDate(order.fulfillmentDate)}
+              </p>
+              {order.pickupTime && <p style={{ color: "#D4A843", fontSize: "13px" }}>Orario di ritiro: {order.pickupTime}</p>}
             </div>
             <div>
               <strong style={{ fontSize: "28px" }}>{formatPrice(order.total)}</strong>
