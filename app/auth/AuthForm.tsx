@@ -652,21 +652,13 @@ export default function AuthPage({
           </form>
         )}
 
+        <div className="auth-google-divider">
+          <span>oppure</span>
+        </div>
         <button
           type="button"
           onClick={startGoogleLogin}
-          className="btn-ghost"
-          style={{
-            width: "100%",
-            marginTop: "16px",
-            padding: "14px 18px",
-            borderRadius: "10px",
-            fontWeight: 700,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "10px",
-          }}
+          className="auth-google-button"
         >
           <svg
             aria-hidden="true"

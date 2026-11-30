@@ -635,10 +635,7 @@ export default function HomePage() {
                 Orari
               </p>
               <p style={{ fontSize: "13px", color: "#8A7566" }}>
-                Lun–Ven: {RESTAURANT_INFO.hours.weekday}
-              </p>
-              <p style={{ fontSize: "13px", color: "#8A7566" }}>
-                Sab–Dom: {RESTAURANT_INFO.hours.weekend}
+                12 Dicembre 2026, dalle 19:00 alle 24:00
               </p>
             </div>
           </div>
@@ -653,7 +650,7 @@ export default function HomePage() {
         }}
       >
         <p style={{ fontSize: "13px", color: "#f4ecb9" }}>
-          © 2026 I ragazzi del sole ·{" "}
+          © Nato dalla tradizione, condito con amicizia ·{" "}
           <a
             href={`tel:${RESTAURANT_INFO.phone}`}
             style={{ color: "#8A7566", textDecoration: "none" }}
