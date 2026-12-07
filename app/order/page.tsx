@@ -1009,6 +1009,29 @@ export default function OrderPage() {
                     />
                   </div>
                 </div>
+                {whatsappEnabled && (
+                  <label
+                    style={{
+                      display: "flex",
+                      gap: "12px",
+                      alignItems: "flex-start",
+                      margin: "20px 0",
+                      fontSize: "14px",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={whatsappConsent !== false}
+                      onChange={(event) => setWhatsappConsent(event.target.checked)}
+                      disabled={loading}
+                    />
+                    <span>
+                      Desidero ricevere su WhatsApp il riepilogo di questo ordine al
+                      numero indicato. La spunta è attiva in partenza, ma il consenso
+                      è facoltativo e puoi disattivarla prima di confermare.
+                    </span>
+                  </label>
+                )}
                 {!canAcceptOrders && (
                   <p
                     role="status"
@@ -1452,20 +1475,6 @@ export default function OrderPage() {
                     </p>
                   </div>
                 )}
-
-                {whatsappEnabled && <label style={{ display: "flex", gap: "12px", alignItems: "flex-start", margin: "20px 0", fontSize: "14px" }}>
-                  <input
-                    type="checkbox"
-                    checked={whatsappEnabled && whatsappConsent !== false}
-                    onChange={(event) => setWhatsappConsent(event.target.checked)}
-                    disabled={loading}
-                  />
-                  <span>
-                    Desidero ricevere su WhatsApp il riepilogo di questo ordine al
-                    numero indicato. La spunta è attiva in partenza, ma il consenso
-                    è facoltativo e puoi disattivarla prima di confermare.
-                  </span>
-                </label>}
 
                 {!canAcceptOrders && (
                   <div
