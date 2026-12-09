@@ -1634,7 +1634,7 @@ export default function OrderPage() {
                   lineHeight: 1.6,
                   textAlign: "center",
                 }}>
-                  Cu avi fami, si metta &apos;ntra fila!
+                  China si spusa fa festa nu jornu, china ammazz u porcu fa festa tuttu l&apos;annu
                 </p>
               </div>
             </div>
