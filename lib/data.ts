@@ -17,8 +17,7 @@ export const CATEGORIES = [
   { id: "all", label: "Tutti" },
   { id: "mains", label: "Piatti principali" },
   { id: "grills", label: "Panini" },
-  { id: "drinks", label: "Bevande" },
-  { id: "desserts", label: "Dolci" },
+  { id: "drinks", label: "Bevande" }
 ];
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -109,7 +108,7 @@ export const MENU_ITEMS: MenuItem[] = [
   name: "Panino con soffritto di maiale",
   description:
     "Panino farcito con soffritto di maiale cotto lentamente al pomodoro, saporito e succulento, servito caldo.",
-  price: 800,
+  price: 500,
   category: "grills",
   image: "/images/menu/PaninoSoffritto.jpg",
   tags: ["traditional"],
