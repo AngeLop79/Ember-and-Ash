@@ -1,11 +1,91 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
 import { formatFulfillmentDate } from "@/lib/orderDate";
 import { ORDER_TYPES, PAYMENT_METHODS, orderStatusLabel } from "@/lib/orderDisplay";
 import type { OrderDetails as Order } from "@/lib/orders";
 import RefreshOrder from "@/components/order/RefreshOrder";
 
-export default function OrderDetails({ order, staff = false }: { order: Order; staff?: boolean }) {
+export default function OrderDetails({
+  order,
+  staff = false,
+}: {
+  order: Order;
+  staff?: boolean;
+}) {
+  const router = useRouter();
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [checkingPayment, setCheckingPayment] = useState(false);
+
+  const checkPayment = async () => {
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(order.id)}/payment`, {
+        cache: "no-store",
+      });
+      setCheckingPayment(true);
+      const result: unknown = await response.json();
+      if (!response.ok || typeof result !== "object" || result === null) {
+        throw new Error(
+          typeof result === "object" && result !== null && "error" in result &&
+          typeof result.error === "string"
+            ? result.error
+            : "Non è stato possibile verificare il pagamento.",
+        );
+      }
+      if ("paymentStatus" in result && result.paymentStatus === "paid") {
+        setPaymentMessage("Pagamento SumUp confermato.");
+        router.refresh();
+      } else {
+        setPaymentMessage("Pagamento non ancora confermato. Aggiorna tra poco.");
+      }
+    } catch (error) {
+      setPaymentMessage(
+        error instanceof Error ? error.message : "Non è stato possibile verificare il pagamento.",
+      );
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
+
+  const startPayment = async () => {
+    setCheckingPayment(true);
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(order.id)}/payment`, {
+        method: "POST",
+      });
+      const result: unknown = await response.json();
+      if (!response.ok || typeof result !== "object" || result === null) {
+        throw new Error(
+          typeof result === "object" && result !== null && "error" in result &&
+          typeof result.error === "string"
+            ? result.error
+            : "Non è stato possibile avviare il pagamento.",
+        );
+      }
+      if ("paymentStatus" in result && result.paymentStatus === "paid") {
+        router.refresh();
+        return;
+      }
+      if (!("checkoutUrl" in result) || typeof result.checkoutUrl !== "string") {
+        throw new Error("SumUp non ha restituito il collegamento di pagamento.");
+      }
+      const checkoutUrl = new URL(result.checkoutUrl);
+      if (checkoutUrl.protocol !== "https:" || !checkoutUrl.hostname.endsWith(".sumup.com")) {
+        throw new Error("Il collegamento di pagamento SumUp non è valido.");
+      }
+      window.location.assign(checkoutUrl.href);
+    } catch (error) {
+      setPaymentMessage(
+        error instanceof Error ? error.message : "Non è stato possibile avviare il pagamento.",
+      );
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
+
   return (
     <article className="card" style={{ padding: "clamp(18px, 4vw, 32px)", overflowWrap: "anywhere" }}>
       <p className="section-label">Numero ordine da mostrare in cassa</p>
@@ -34,8 +114,36 @@ export default function OrderDetails({ order, staff = false }: { order: Order; s
       <p>Piatti: {formatPrice(order.subtotal)}</p>
       <p style={{ fontSize: "28px", fontWeight: 700, margin: "16px 0" }}>Totale {formatPrice(order.total)}</p>
       <p style={{ color: order.paymentStatus === "paid" ? "#6EE7B7" : "#D4A843", fontWeight: 700 }}>
-        {order.paymentStatus === "paid" ? "PAGATO" : order.status === "cancelled" ? "ORDINE ANNULLATO" : "DA PAGARE IN CASSA"}
+        {order.paymentStatus === "paid"
+          ? "PAGATO"
+          : order.status === "cancelled"
+            ? "ORDINE ANNULLATO"
+            : order.onlinePayment
+              ? "PAGAMENTO ONLINE IN ATTESA"
+              : "DA PAGARE IN CASSA"}
       </p>
+      {order.onlinePayment && order.paymentStatus !== "paid" && order.status !== "cancelled" && !staff && (
+        <div style={{ marginTop: "12px" }}>
+          <button
+            type="button"
+            className="btn-ember"
+            disabled={checkingPayment}
+            onClick={() => void startPayment()}
+          >
+            {checkingPayment ? "Verifica in corso..." : "Completa pagamento online"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={checkingPayment}
+            onClick={() => void checkPayment()}
+            style={{ marginLeft: "8px" }}
+          >
+            Aggiorna esito
+          </button>
+          {paymentMessage && <p role="status" style={{ marginTop: "10px" }}>{paymentMessage}</p>}
+        </div>
+      )}
       {order.receivedPaymentMethod && <p>{PAYMENT_METHODS[order.receivedPaymentMethod]}</p>}
       {order.paidAt && <p>Pagamento registrato: {order.paidAt.toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</p>}
       {order.collectedAt && <p>Ritiro registrato: {order.collectedAt.toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</p>}

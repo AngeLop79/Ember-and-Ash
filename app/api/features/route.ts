@@ -1,5 +1,6 @@
 import { whatsappOrderNotificationsEnabled } from "@/lib/features";
 import { getOrderSettings } from "@/lib/orderSettings";
+import { sumUpIsConfigured } from "@/lib/sumup";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -10,6 +11,8 @@ export async function GET() {
     return Response.json(
       {
         whatsappOrderNotifications: whatsappOrderNotificationsEnabled(),
+        onlinePaymentsAvailable:
+          settings.onlinePaymentsEnabled && sumUpIsConfigured(),
         ...settings,
       },
       { headers: { "Cache-Control": "no-store" } },

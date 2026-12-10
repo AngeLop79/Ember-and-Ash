@@ -8,7 +8,7 @@ Ember & Ash è un'applicazione web per ristoranti realizzata con Next.js. Offre 
 - Aggiungi piatti al carrello, modifica le quantità e controlla i prezzi prima di confermare l'ordine.
 - Personalizza i prodotti con accessori gratuiti configurabili e salva le scelte insieme alle singole righe dell'ordine.
 - Salva gli ordini con modalità d'ordine configurabili e segui il loro stato.
-- Scegli tra i metodi di pagamento abilitati; i pagamenti sono simulati.
+- Seleziona un pagamento SumUp online oppure invia l'ordine da pagare alla cassa.
 - Prenota un tavolo tramite il modulo dedicato o WhatsApp.
 - Consulta i recapiti, gli orari di apertura e l'indirizzo del ristorante.
 - Crea un account cliente nel database e consulta lo storico personale, anche da dispositivi diversi.
@@ -23,8 +23,7 @@ La funzionalità di prenotazione è controllata da `NEXT_PUBLIC_RESERVATIONS_ENA
 
 Le modalità d'ordine e i metodi di pagamento si configurano con le variabili
 `NEXT_PUBLIC_ORDER_PICKUP_ENABLED`,
-`NEXT_PUBLIC_ORDER_DINE_IN_ENABLED`, `NEXT_PUBLIC_ORDER_PAYMENT_CASH_ENABLED`,
-`NEXT_PUBLIC_ORDER_PAYMENT_CARD_ENABLED` e
+`NEXT_PUBLIC_ORDER_DINE_IN_ENABLED`, `NEXT_PUBLIC_ORDER_PAYMENT_CASH_ENABLED` e
 `NEXT_PUBLIC_ORDER_PAYMENT_TRANSFER_ENABLED`. L'impostazione predefinita abilita
 solo il ritiro e il pagamento in contanti. La consegna è disattivata a livello
 applicativo per questa edizione; `NEXT_PUBLIC_ORDER_DELIVERY_ENABLED` viene
@@ -32,6 +31,17 @@ ignorata e gli ordini storici restano consultabili. Quando è attiva una sola mo
 solo metodo, viene preselezionato e il relativo passaggio di scelta viene saltato.
 Il server rifiuta gli ordini che usano modalità o pagamenti disattivati. Queste
 variabili `NEXT_PUBLIC_` richiedono un nuovo build e deploy.
+
+I pagamenti SumUp si configurano con la chiave API segreta `SUMUP_API_KEY` e il
+codice esercente `SUMUP_MERCHANT_CODE` (solo sul server, mai con prefisso
+`NEXT_PUBLIC_`). Dopo aver applicato le migrazioni con `npm run db:migrate`,
+l'amministratore può attivare **Abilita pagamento online SumUp** nelle
+**Impostazioni ordini**. L'opzione è disattivata per impostazione predefinita;
+quando attiva e configurata, al checkout il cliente sceglie in modo esplicito
+tra pagare online con la pagina sicura SumUp oppure prenotare e pagare alla
+cassa. Apple Pay e Google Pay sono mostrati da SumUp solo se disponibili per
+l'account esercente e il dispositivo del cliente. L'ordine viene segnato pagato
+solo dopo la conferma verificata tramite API SumUp.
 
 Gli accessori si configurano da **Accessori e personalizzazioni** nell'area admin:
 la funzione può essere sospesa globalmente o per singolo prodotto senza perdere
@@ -319,8 +329,11 @@ I test di integrazione creano e rimuovono esclusivamente i propri account e ordi
 Questo progetto è ancora una demo e non una piattaforma di ordinazione pronta per la produzione.
 
 - L'accesso clienti usa account e sessioni reali. Non sono ancora inclusi verifica email, recupero password e protezioni anti-abuso per IP; l'accesso staff rimane basato su chiave condivisa.
-- I metodi di pagamento sono simulati: i dati della carta non vengono inviati né salvati in PostgreSQL e non viene effettuato alcun addebito.
-- Gli ordini vengono salvati in PostgreSQL; per pagamenti reali serve un fornitore di servizi di pagamento.
+- Senza configurazione e attivazione SumUp, il sito non esegue pagamenti online.
+  Quando attivo, i dati di pagamento vengono inseriti sulla pagina ospitata da
+  SumUp e non transitano dal server dell'applicazione.
+- I pagamenti online richiedono credenziali SumUp valide e HTTPS in produzione;
+  usare prima un account sandbox per il collaudo.
 - Le prenotazioni restano dimostrative. L'invio WhatsApp automatico richiede credenziali e modello Meta approvato.
 
 ## Tecnologie

@@ -14,6 +14,8 @@ export type OrderDetails = {
   subtotal: number;
   deliveryFee: number;
   paymentStatus: "pending" | "paid" | "failed";
+  onlinePayment: boolean;
+  sumupCheckoutId: string | null;
   paidAt: Date | null;
   collectedAt: Date | null;
   receivedPaymentMethod: "cash" | "card" | "transfer" | null;
@@ -35,6 +37,8 @@ export async function getOrderDetails(id: string): Promise<OrderDetails | null> 
       o.pickup_time AS "pickupTime",
       to_char(o.fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate",
       o.delivery_fee AS "deliveryFee", o.payment_status AS "paymentStatus",
+      o.online_payment_requested AS "onlinePayment",
+      o.sumup_checkout_id AS "sumupCheckoutId",
       o.paid_at AS "paidAt", o.collected_at AS "collectedAt",
       o.received_payment_method AS "receivedPaymentMethod",
       o.created_at AS "createdAt", o.customer_address AS address,

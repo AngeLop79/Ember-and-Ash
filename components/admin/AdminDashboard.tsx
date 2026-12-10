@@ -56,6 +56,7 @@ type AdminOrder = {
 type AdminOrderSettings = {
   acceptingOrders: boolean;
   fulfillmentDate: string;
+  onlinePaymentsEnabled: boolean;
 };
 
 const RESERVATIONS = [
@@ -151,7 +152,9 @@ export default function AdminDashboard() {
   const [orderSettings, setOrderSettings] = useState<AdminOrderSettings>({
     acceptingOrders: true,
     fulfillmentDate: "2026-12-12",
+    onlinePaymentsEnabled: false,
   });
+  const [onlinePaymentsConfigured, setOnlinePaymentsConfigured] = useState(false);
   const [loadingOrderSettings, setLoadingOrderSettings] = useState(true);
   const [orderSettingsLoaded, setOrderSettingsLoaded] = useState(false);
   const [savingOrderSettings, setSavingOrderSettings] = useState(false);
@@ -179,6 +182,8 @@ export default function AdminDashboard() {
         if (
           !response.ok ||
           typeof result.acceptingOrders !== "boolean" ||
+          typeof result.onlinePaymentsEnabled !== "boolean" ||
+          typeof result.onlinePaymentsConfigured !== "boolean" ||
           !isValidFulfillmentDate(result.fulfillmentDate)
         ) {
           throw new Error(result.error || "Impossibile caricare le impostazioni degli ordini.");
@@ -186,12 +191,18 @@ export default function AdminDashboard() {
         const settings = {
           acceptingOrders: result.acceptingOrders,
           fulfillmentDate: result.fulfillmentDate,
+          onlinePaymentsEnabled: result.onlinePaymentsEnabled,
         };
         if (active) {
           setOrderSettings(settings);
+          setOnlinePaymentsConfigured(result.onlinePaymentsConfigured);
           setOrderSettingsLoaded(true);
           setOrderSettingsError("");
-          setFeatureOrderSettings(settings.acceptingOrders, settings.fulfillmentDate);
+          setFeatureOrderSettings(
+            settings.acceptingOrders,
+            settings.fulfillmentDate,
+            settings.onlinePaymentsEnabled && result.onlinePaymentsConfigured,
+          );
         }
       } catch (error) {
         if (active) {
@@ -228,6 +239,8 @@ export default function AdminDashboard() {
       if (
         !response.ok ||
         typeof result.acceptingOrders !== "boolean" ||
+        typeof result.onlinePaymentsEnabled !== "boolean" ||
+        typeof result.onlinePaymentsConfigured !== "boolean" ||
         !isValidFulfillmentDate(result.fulfillmentDate)
       ) {
         throw new Error(result.error || "Impossibile salvare le impostazioni degli ordini.");
@@ -235,10 +248,16 @@ export default function AdminDashboard() {
       const saved = {
         acceptingOrders: result.acceptingOrders,
         fulfillmentDate: result.fulfillmentDate,
+        onlinePaymentsEnabled: result.onlinePaymentsEnabled,
       };
       setOrderSettings(saved);
+      setOnlinePaymentsConfigured(result.onlinePaymentsConfigured);
       setOrderSettingsError("");
-      setFeatureOrderSettings(saved.acceptingOrders, saved.fulfillmentDate);
+      setFeatureOrderSettings(
+        saved.acceptingOrders,
+        saved.fulfillmentDate,
+        saved.onlinePaymentsEnabled && result.onlinePaymentsConfigured,
+      );
       toast.success("Impostazioni ordini aggiornate.");
     } catch (error) {
       toast.error(
@@ -581,6 +600,20 @@ export default function AdminDashboard() {
             />
             Accetta ordini
           </label>
+          <label style={{ display: "flex", alignItems: "center", gap: "10px", minHeight: "44px" }}>
+            <input
+              type="checkbox"
+              checked={orderSettings.onlinePaymentsEnabled}
+              disabled={!orderSettingsLoaded || loadingOrderSettings || savingOrderSettings}
+              onChange={(event) =>
+                setOrderSettings((current) => ({
+                  ...current,
+                  onlinePaymentsEnabled: event.target.checked,
+                }))
+              }
+            />
+            Abilita pagamento online SumUp
+          </label>
           <label style={{ display: "grid", gap: "6px", minWidth: "180px" }}>
             <span>Data evento</span>
             <input
@@ -611,6 +644,18 @@ export default function AdminDashboard() {
           {orderSettingsError && (
             <p role="alert" style={{ flexBasis: "100%", color: "#FCA5A5" }}>
               {orderSettingsError}
+            </p>
+          )}
+          {orderSettings.onlinePaymentsEnabled && !onlinePaymentsConfigured && (
+            <p role="status" style={{ flexBasis: "100%", color: "#D4A843" }}>
+              Per attivare i pagamenti servono SUMUP_API_KEY e SUMUP_MERCHANT_CODE
+              configurati sul server.
+            </p>
+          )}
+          {orderSettings.onlinePaymentsEnabled && onlinePaymentsConfigured && (
+            <p style={{ flexBasis: "100%", color: "#8A7566", fontSize: "13px" }}>
+              Apple Pay e Google Pay saranno presentati da SumUp quando disponibili
+              per l’account esercente e il dispositivo del cliente.
             </p>
           )}
         </form>

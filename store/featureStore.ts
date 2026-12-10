@@ -4,15 +4,21 @@ import { isValidFulfillmentDate } from "@/lib/orderDate";
 type FeatureStore = {
   whatsappOrderNotifications: boolean;
   acceptingOrders: boolean;
+  onlinePaymentsAvailable: boolean;
   fulfillmentDate: string;
   orderSettingsLoaded: boolean;
   loadFeatures: () => Promise<void>;
-  setOrderSettings: (acceptingOrders: boolean, fulfillmentDate: string) => void;
+  setOrderSettings: (
+    acceptingOrders: boolean,
+    fulfillmentDate: string,
+    onlinePaymentsAvailable: boolean,
+  ) => void;
 };
 
 export const useFeatureStore = create<FeatureStore>((set) => ({
   whatsappOrderNotifications: false,
   acceptingOrders: true,
+  onlinePaymentsAvailable: false,
   fulfillmentDate: "2026-12-12",
   orderSettingsLoaded: false,
   loadFeatures: async () => {
@@ -23,6 +29,7 @@ export const useFeatureStore = create<FeatureStore>((set) => ({
         !response.ok ||
         typeof result.whatsappOrderNotifications !== "boolean" ||
         typeof result.acceptingOrders !== "boolean" ||
+        typeof result.onlinePaymentsAvailable !== "boolean" ||
         !isValidFulfillmentDate(result.fulfillmentDate)
       ) {
         throw new Error("Configurazione notifiche non valida.");
@@ -30,6 +37,7 @@ export const useFeatureStore = create<FeatureStore>((set) => ({
       set({
         whatsappOrderNotifications: result.whatsappOrderNotifications,
         acceptingOrders: result.acceptingOrders,
+        onlinePaymentsAvailable: result.onlinePaymentsAvailable,
         fulfillmentDate: result.fulfillmentDate,
         orderSettingsLoaded: true,
       });
@@ -37,11 +45,17 @@ export const useFeatureStore = create<FeatureStore>((set) => ({
       set({
         whatsappOrderNotifications: false,
         acceptingOrders: false,
+        onlinePaymentsAvailable: false,
         orderSettingsLoaded: false,
       });
       throw new Error("Impossibile caricare le impostazioni del sito.", { cause: error });
     }
   },
-  setOrderSettings: (acceptingOrders, fulfillmentDate) =>
-    set({ acceptingOrders, fulfillmentDate, orderSettingsLoaded: true }),
+  setOrderSettings: (acceptingOrders, fulfillmentDate, onlinePaymentsAvailable) =>
+    set({
+      acceptingOrders,
+      fulfillmentDate,
+      onlinePaymentsAvailable,
+      orderSettingsLoaded: true,
+    }),
 }));

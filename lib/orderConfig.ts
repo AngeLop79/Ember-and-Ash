@@ -8,7 +8,6 @@ const orderTypeOptions = [
 ] as const;
 
 const paymentMethodOptions = [
-  ["card", process.env.NEXT_PUBLIC_ORDER_PAYMENT_CARD_ENABLED === "true"],
   ["cash", process.env.NEXT_PUBLIC_ORDER_PAYMENT_CASH_ENABLED !== "false"],
   ["transfer", process.env.NEXT_PUBLIC_ORDER_PAYMENT_TRANSFER_ENABLED === "true"],
 ] as const;

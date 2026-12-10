@@ -50,12 +50,20 @@ test("admin can pause orders and change the fulfillment date without changing or
     const update = await fetch(`${base}/api/admin/order-settings`, {
       method: "PATCH",
       headers: { Origin: origin, Cookie: cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ acceptingOrders: false, fulfillmentDate: changedDate }),
+      body: JSON.stringify({
+        acceptingOrders: false,
+        fulfillmentDate: changedDate,
+        onlinePaymentsEnabled: true,
+      }),
     });
     assert.equal(update.status, 200);
     assert.deepEqual(await update.json(), {
       acceptingOrders: false,
       fulfillmentDate: changedDate,
+      onlinePaymentsEnabled: true,
+      onlinePaymentsConfigured: Boolean(
+        process.env.SUMUP_API_KEY && process.env.SUMUP_MERCHANT_CODE,
+      ),
     });
 
     const blockedOrder = await fetch(`${base}/api/orders`, {
@@ -79,9 +87,14 @@ test("admin can pause orders and change the fulfillment date without changing or
       try {
         await pool.query(
           `UPDATE order_settings
-           SET accepting_orders = $1, fulfillment_date = $2
+           SET accepting_orders = $1, fulfillment_date = $2,
+             online_payments_enabled = $3
            WHERE id = 1`,
-          [originalSettings.acceptingOrders, originalSettings.fulfillmentDate],
+          [
+            originalSettings.acceptingOrders,
+            originalSettings.fulfillmentDate,
+            originalSettings.onlinePaymentsEnabled,
+          ],
         );
         await pool.query(
           "UPDATE orders SET fulfillment_date = $1 WHERE id <> $2",

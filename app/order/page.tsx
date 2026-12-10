@@ -14,7 +14,6 @@ import { CustomerInfo } from "@/types";
 import {
   ShoppingBag,
   MapPin,
-  CreditCard,
   Banknote,
   MessageCircle,
   CheckCircle,
@@ -39,6 +38,7 @@ type Step = "cart" | "details" | "payment" | "confirm";
 export default function OrderPage() {
   const whatsappEnabled = useFeatureStore((state) => state.whatsappOrderNotifications);
   const acceptingOrders = useFeatureStore((state) => state.acceptingOrders);
+  const onlinePaymentsAvailable = useFeatureStore((state) => state.onlinePaymentsAvailable);
   const fulfillmentDate = useFeatureStore((state) => state.fulfillmentDate);
   const orderSettingsLoaded = useFeatureStore((state) => state.orderSettingsLoaded);
   const router = useRouter();
@@ -53,6 +53,7 @@ export default function OrderPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     ENABLED_PAYMENT_METHODS[0] ?? "cash",
   );
+  const [onlinePaymentChoice, setOnlinePaymentChoice] = useState<boolean | null>(null);
   const [customer, setCustomer] = useState<CustomerInfo>({
     name: "",
     phone: "",
@@ -72,7 +73,6 @@ export default function OrderPage() {
     cvv: "",
     cardholderName: "",
   });
-
   useEffect(() => {
     if (hasHydrated && (!isAuthenticated || !user?.phone || !normalizeItalianPhone(user.phone))) {
       router.replace("/auth?next=/order");
@@ -87,7 +87,9 @@ export default function OrderPage() {
     : "Verifica della disponibilità degli ordini in corso.";
 
   const showPaymentStep =
-    ENABLED_PAYMENT_METHODS.length > 1 || paymentMethod !== "cash";
+    onlinePaymentsAvailable ||
+    ENABLED_PAYMENT_METHODS.length > 1 ||
+    paymentMethod !== "cash";
   const orderTypeOptions: {
     val: OrderType;
     label: string;
@@ -106,12 +108,6 @@ export default function OrderPage() {
     sub: string;
     icon: React.ReactNode;
   }[] = [
-    {
-      val: "card",
-      label: "Carta di debito o credito",
-      sub: "Visa, Mastercard, Verve",
-      icon: <CreditCard size={20} />,
-    },
     {
       val: "transfer",
       label: "Bonifico bancario",
@@ -135,6 +131,10 @@ export default function OrderPage() {
 
   const handlePlaceOrder = async () => {
     if (loading) return;
+    if (onlinePaymentsAvailable && onlinePaymentChoice === null) {
+      toast.error("Scegli se pagare online oppure prenotare senza pagamento online.");
+      return;
+    }
     if (orderType === "pickup" && !isPickupTime(pickupTime)) {
       toast.error("Seleziona un orario di ritiro.");
       return;
@@ -149,29 +149,6 @@ export default function OrderPage() {
       return;
     }
 
-    // Validate payment details based on method
-    if (paymentMethod === "card") {
-      if (!paymentDetails.cardholderName.trim()) {
-        toast.error("Inserisci il nome del titolare della carta");
-        return;
-      }
-      if (
-        !paymentDetails.cardNumber.trim() ||
-        paymentDetails.cardNumber.length < 13
-      ) {
-        toast.error("Inserisci un numero di carta valido");
-        return;
-      }
-      if (!paymentDetails.expiry.trim() || paymentDetails.expiry.length < 5) {
-        toast.error("Inserisci la data di scadenza (MM/AA)");
-        return;
-      }
-      if (!paymentDetails.cvv.trim() || paymentDetails.cvv.length < 3) {
-        toast.error("Inserisci un CVV valido");
-        return;
-      }
-    }
-
     setLoading(true);
     try {
       const body = JSON.stringify({
@@ -184,7 +161,8 @@ export default function OrderPage() {
         customer: { ...customer, phone },
         type: orderType,
         pickupTime: orderType === "pickup" ? pickupTime : null,
-        paymentMethod,
+        paymentMethod: onlinePaymentChoice ? "card" : paymentMethod,
+        payOnline: onlinePaymentChoice === true,
         whatsappConsent: whatsappEnabled && whatsappConsent !== false,
       });
       if (requestRef.current?.body !== body) {
@@ -230,6 +208,49 @@ export default function OrderPage() {
       }
       if (!("fulfillmentDate" in result) || !isValidFulfillmentDate(result.fulfillmentDate)) {
         throw new Error("Il server non ha restituito la data di evasione.");
+      }
+
+      if (onlinePaymentChoice) {
+        const paymentResponse = await fetch(
+          `/api/orders/${encodeURIComponent(result.id)}/payment`,
+          { method: "POST" },
+        );
+        const paymentResult: unknown = await paymentResponse.json();
+        if (
+          !paymentResponse.ok ||
+          typeof paymentResult !== "object" ||
+          paymentResult === null
+        ) {
+          const message =
+            typeof paymentResult === "object" &&
+            paymentResult !== null &&
+            "error" in paymentResult &&
+            typeof paymentResult.error === "string"
+              ? paymentResult.error
+              : "Impossibile avviare il pagamento online.";
+          throw new Error(message);
+        }
+        if ("paymentStatus" in paymentResult && paymentResult.paymentStatus === "paid") {
+          clearCart();
+          router.push(`/orders/${encodeURIComponent(result.id)}`);
+          return;
+        }
+        if (
+          !("checkoutUrl" in paymentResult) ||
+          typeof paymentResult.checkoutUrl !== "string"
+        ) {
+          throw new Error("SumUp non ha restituito il collegamento di pagamento.");
+        }
+        const checkoutUrl = new URL(paymentResult.checkoutUrl);
+        if (
+          checkoutUrl.protocol !== "https:" ||
+          !checkoutUrl.hostname.endsWith(".sumup.com")
+        ) {
+          throw new Error("Il collegamento di pagamento SumUp non è valido.");
+        }
+        clearCart();
+        window.location.assign(checkoutUrl.href);
+        return;
       }
 
       setOrderId(result.id);
@@ -1107,11 +1128,81 @@ export default function OrderPage() {
                     textTransform: "uppercase",
                   }}
                 >
-                  {ENABLED_PAYMENT_METHODS.length > 1
+                  {onlinePaymentsAvailable
+                    ? "Come vuoi procedere?"
+                    : ENABLED_PAYMENT_METHODS.length > 1
                     ? "Metodo di pagamento"
                     : "Completa il pagamento"}
                 </p>
-                {ENABLED_PAYMENT_METHODS.length > 1 && (
+                {onlinePaymentsAvailable ? (
+                  <div
+                    role="group"
+                    aria-label="Scegli come completare l’ordine"
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                      marginBottom: "24px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={onlinePaymentChoice === true}
+                      onClick={() => {
+                        setOnlinePaymentChoice(true);
+                        setPaymentMethod("card");
+                      }}
+                      style={{
+                        padding: "18px 20px",
+                        borderRadius: "10px",
+                        cursor: "pointer",
+                        textAlign: "left",
+                        border: onlinePaymentChoice === true
+                          ? "1px solid #E8541A"
+                          : "1px solid #3D3028",
+                        background: onlinePaymentChoice === true
+                          ? "rgba(232,84,26,0.08)"
+                          : "transparent",
+                        color: "#F5EDD8",
+                      }}
+                    >
+                      <strong style={{ display: "block", marginBottom: "4px" }}>
+                        Paga online e salta la fila
+                      </strong>
+                      <span style={{ fontSize: "13px", color: "#8A7566" }}>
+                        Apple Pay, Google Pay o carta tramite SumUp
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={onlinePaymentChoice === false}
+                      onClick={() => {
+                        setOnlinePaymentChoice(false);
+                        setPaymentMethod("cash");
+                      }}
+                      style={{
+                        padding: "18px 20px",
+                        borderRadius: "10px",
+                        cursor: "pointer",
+                        textAlign: "left",
+                        border: onlinePaymentChoice === false
+                          ? "1px solid #E8541A"
+                          : "1px solid #3D3028",
+                        background: onlinePaymentChoice === false
+                          ? "rgba(232,84,26,0.08)"
+                          : "transparent",
+                        color: "#F5EDD8",
+                      }}
+                    >
+                      <strong style={{ display: "block", marginBottom: "4px" }}>
+                        Prenota e paga alla cassa
+                      </strong>
+                      <span style={{ fontSize: "13px", color: "#8A7566" }}>
+                        Conferma l’ordine ora, senza pagamento online
+                      </span>
+                    </button>
+                  </div>
+                ) : ENABLED_PAYMENT_METHODS.length > 1 && (
                   <div
                     style={{
                       display: "flex",
@@ -1122,7 +1213,7 @@ export default function OrderPage() {
                   >
                     {paymentOptions
                       .filter(({ val }) =>
-                        ENABLED_PAYMENT_METHODS.includes(val),
+                        ENABLED_PAYMENT_METHODS.some((enabled) => enabled === val),
                       )
                       .map(({ val, label, sub, icon }) => (
                         <button
@@ -1190,7 +1281,9 @@ export default function OrderPage() {
                   </div>
                 )}
 
-                {paymentMethod === "card" && (
+                {paymentMethod === "card" &&
+                  !onlinePaymentsAvailable &&
+                  !onlinePaymentChoice && (
                   <div
                     style={{
                       marginBottom: "24px",
@@ -1352,7 +1445,7 @@ export default function OrderPage() {
                   </div>
                 )}
 
-                {paymentMethod === "transfer" && (
+                {paymentMethod === "transfer" && !onlinePaymentsAvailable && (
                   <div
                     style={{
                       marginBottom: "24px",
@@ -1525,19 +1618,40 @@ export default function OrderPage() {
                   </button>
                   <button
                     onClick={handlePlaceOrder}
-                    disabled={!canAcceptOrders || loading}
+                    disabled={
+                      !canAcceptOrders ||
+                      loading ||
+                      (onlinePaymentsAvailable && onlinePaymentChoice === null)
+                    }
                     className="btn-ember"
                     style={{
                       padding: "12px 32px",
                       borderRadius: "10px",
                       fontSize: "14px",
                       flex: 1,
-                      opacity: !canAcceptOrders || loading ? 0.6 : 1,
+                      opacity:
+                        !canAcceptOrders ||
+                        loading ||
+                        (onlinePaymentsAvailable && onlinePaymentChoice === null)
+                          ? 0.6
+                          : 1,
                       cursor:
-                        !canAcceptOrders || loading ? "not-allowed" : "pointer",
+                        !canAcceptOrders ||
+                        loading ||
+                        (onlinePaymentsAvailable && onlinePaymentChoice === null)
+                          ? "not-allowed"
+                          : "pointer",
                     }}
                   >
-                    {loading ? "Salvataggio dell’ordine..." : "Invia l’ordine"}
+                    {loading
+                      ? onlinePaymentChoice
+                        ? "Apertura del pagamento..."
+                        : "Salvataggio dell’ordine..."
+                        : onlinePaymentsAvailable && onlinePaymentChoice === true
+                        ? "Paga online e salta la fila"
+                        : onlinePaymentsAvailable
+                          ? "Prenota senza pagare online"
+                          : "Invia l’ordine"}
                   </button>
                 </div>
               </div>

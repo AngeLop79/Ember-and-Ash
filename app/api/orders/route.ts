@@ -19,6 +19,7 @@ import {
 import { isPickupTime } from "@/lib/pickupTimes";
 import { getOrderSettings } from "@/lib/orderSettings";
 import { formatFulfillmentDate } from "@/lib/orderDate";
+import { sumUpIsConfigured } from "@/lib/sumup";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,7 @@ type OrderRequest = {
   type: OrderType;
   pickupTime: string | null;
   paymentMethod: PaymentMethod;
+  payOnline: boolean;
   whatsappConsent: boolean;
 };
 
@@ -38,13 +40,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function parseOrderRequest(value: unknown): OrderRequest | null {
   if (!isRecord(value) || !isRecord(value.customer)) return null;
   const { items, customer, type, paymentMethod } = value;
+  const payOnline = value.payOnline === true;
 
   if (
     !Array.isArray(items) ||
     items.length === 0 ||
     items.length > 30 ||
     !isEnabledOrderType(type) ||
-    !isEnabledPaymentMethod(paymentMethod) ||
+    (value.payOnline !== undefined && typeof value.payOnline !== "boolean") ||
+    (payOnline
+      ? paymentMethod !== "card"
+      : paymentMethod === "card" ||
+        (paymentMethod !== "cash" && !isEnabledPaymentMethod(paymentMethod))) ||
     (value.whatsappConsent !== undefined && typeof value.whatsappConsent !== "boolean")
   ) {
     return null;
@@ -110,7 +117,8 @@ function parseOrderRequest(value: unknown): OrderRequest | null {
     customer: { name: customerName, phone: normalizedPhone, email, address },
     type,
     pickupTime,
-    paymentMethod,
+    paymentMethod: payOnline ? "card" : paymentMethod as PaymentMethod,
+    payOnline,
     whatsappConsent: value.whatsappConsent === true,
   };
 }
@@ -165,6 +173,12 @@ export async function POST(request: Request) {
     return Response.json(
       { error: "I dettagli dell’ordine non sono validi." },
       { status: 400 },
+    );
+  }
+  if (order.payOnline && !sumUpIsConfigured()) {
+    return Response.json(
+      { error: "I pagamenti SumUp non sono ancora configurati." },
+      { status: 503 },
     );
   }
 
@@ -230,7 +244,10 @@ export async function POST(request: Request) {
   );
   const deliveryFee = 0;
   const total = subtotal + deliveryFee;
-  const notify = whatsappOrderNotificationsEnabled() && order.whatsappConsent;
+  const notify =
+    whatsappOrderNotificationsEnabled() &&
+    order.whatsappConsent &&
+    !order.payOnline;
   let id = `EA-${randomBytes(8).toString("hex").toUpperCase()}`;
   const requestHash = createHash("sha256").update(JSON.stringify(order)).digest("hex");
   let saved = {
@@ -251,9 +268,11 @@ export async function POST(request: Request) {
     const settingsResult = await client.query<{
       acceptingOrders: boolean;
       fulfillmentDate: string;
+      onlinePaymentsEnabled: boolean;
     }>(
       `SELECT accepting_orders AS "acceptingOrders",
-         to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate"
+         to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate",
+         online_payments_enabled AS "onlinePaymentsEnabled"
        FROM order_settings WHERE id = 1 FOR SHARE`,
     );
     const orderSettings = settingsResult.rows[0];
@@ -294,6 +313,24 @@ export async function POST(request: Request) {
           { status: 403 },
         );
       }
+      if (order.payOnline && !orderSettings.onlinePaymentsEnabled) {
+        await client.query("ROLLBACK");
+        return Response.json(
+          { error: "I pagamenti online sono momentaneamente disattivati." },
+          { status: 403 },
+        );
+      }
+      if (
+        !order.payOnline &&
+        !isEnabledPaymentMethod(order.paymentMethod) &&
+        !(orderSettings.onlinePaymentsEnabled && order.paymentMethod === "cash")
+      ) {
+        await client.query("ROLLBACK");
+        return Response.json(
+          { error: "Il metodo di pagamento selezionato non è disponibile." },
+          { status: 400 },
+        );
+      }
 
       const inserted = await client.query<{
         publicCode: string;
@@ -302,8 +339,9 @@ export async function POST(request: Request) {
         `INSERT INTO orders (
           id, customer_name, customer_phone, customer_email, customer_address,
           order_type, pickup_time, fulfillment_date, subtotal, delivery_fee, total,
-          payment_method, customer_id, request_key, request_hash, whatsapp_consent_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+          payment_method, customer_id, request_key, request_hash, whatsapp_consent_at,
+          online_payment_requested
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
         RETURNING public_code AS "publicCode",
           to_char(fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate"`,
         [
@@ -323,6 +361,7 @@ export async function POST(request: Request) {
           requestKey,
           requestHash,
           notify ? new Date() : null,
+          order.payOnline,
         ],
       );
       saved.publicCode = inserted.rows[0].publicCode;
