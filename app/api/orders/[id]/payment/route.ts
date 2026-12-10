@@ -62,16 +62,6 @@ export async function POST(request: Request, { params }: RouteContext) {
       await client.query("ROLLBACK");
       return Response.json({ error: "Non è possibile pagare un ordine annullato." }, { status: 409, headers: noStore });
     }
-    const settings = await getOrderSettings();
-    if (!settings.onlinePaymentsEnabled) {
-      await client.query("ROLLBACK");
-      return Response.json({ error: "I pagamenti online sono momentaneamente disattivati." }, { status: 403, headers: noStore });
-    }
-    if (!sumUpIsConfigured()) {
-      await client.query("ROLLBACK");
-      return Response.json({ error: "I pagamenti SumUp non sono ancora configurati." }, { status: 503, headers: noStore });
-    }
-
     if (order.checkoutId) {
       const current = await getSumUpCheckout(order.checkoutId);
       validateSumUpCheckout(current, {
@@ -84,7 +74,7 @@ export async function POST(request: Request, { params }: RouteContext) {
         await client.query(
           `UPDATE orders
            SET payment_status = 'paid', paid_at = COALESCE(paid_at, NOW()),
-               received_payment_method = 'card'
+               received_payment_method = 'card', online_payment_requested = TRUE
            WHERE id = $1 AND payment_status <> 'paid'`,
           [order.id],
         );
@@ -96,9 +86,23 @@ export async function POST(request: Request, { params }: RouteContext) {
         order.checkoutUrl &&
         current.checkout_reference.startsWith(`${order.id}-`)
       ) {
+        await client.query(
+          "UPDATE orders SET online_payment_requested = TRUE WHERE id = $1",
+          [order.id],
+        );
         await client.query("COMMIT");
         return Response.json({ checkoutUrl: order.checkoutUrl }, { headers: noStore });
       }
+    }
+
+    const settings = await getOrderSettings();
+    if (!settings.onlinePaymentsEnabled) {
+      await client.query("ROLLBACK");
+      return Response.json({ error: "I pagamenti online sono momentaneamente disattivati." }, { status: 403, headers: noStore });
+    }
+    if (!sumUpIsConfigured()) {
+      await client.query("ROLLBACK");
+      return Response.json({ error: "I pagamenti SumUp non sono ancora configurati." }, { status: 503, headers: noStore });
     }
 
     const checkout = await createSumUpCheckout(
@@ -107,7 +111,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     );
     await client.query(
       `UPDATE orders
-       SET sumup_checkout_id = $2, sumup_checkout_url = $3
+       SET sumup_checkout_id = $2, sumup_checkout_url = $3,
+           online_payment_requested = TRUE
        WHERE id = $1`,
       [order.id, checkout.id, checkout.hosted_checkout_url],
     );

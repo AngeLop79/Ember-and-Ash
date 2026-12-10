@@ -18,7 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CATEGORIES, MENU_ITEMS } from "@/lib/data";
-import { formatPrice } from "@/lib/utils";
+import { buildAdminOrderReminderMessage, formatPrice } from "@/lib/utils";
 import { formatFulfillmentDate, isValidFulfillmentDate } from "@/lib/orderDate";
 import toast from "react-hot-toast";
 import { notificationMessage, type NotificationStatus } from "@/lib/orderNotifications";
@@ -139,6 +139,7 @@ const ORDER_TYPE_LABELS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const whatsappEnabled = useFeatureStore((state) => state.whatsappOrderNotifications);
+  const onlinePaymentsAvailable = useFeatureStore((state) => state.onlinePaymentsAvailable);
   const setFeatureOrderSettings = useFeatureStore((state) => state.setOrderSettings);
   const bookingEnabled = reservationsEnabled();
   const router = useRouter();
@@ -1329,21 +1330,43 @@ export default function AdminDashboard() {
                       >
                         📞 {order.phone}
                       </a>
-                      <a
-                        href={`https://wa.me/${order.phone.replace(/[\s\+]/g, "")}?text=${encodeURIComponent(`Ciao ${order.customer}! Lo stato del tuo ordine ${order.publicCode} è: ${STATUS_CONFIG[order.status]?.label}`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const orderUrl = new URL(
+                            `/orders/${encodeURIComponent(order.id)}`,
+                            window.location.origin,
+                          ).toString();
+                          const message = buildAdminOrderReminderMessage(
+                            {
+                              customerName: order.customer,
+                              orderNumber: order.publicCode,
+                              total: order.total,
+                              paymentStatus: order.paymentStatus,
+                            },
+                            orderUrl,
+                            onlinePaymentsAvailable,
+                          );
+                          window.open(
+                            `https://wa.me/${order.phone.replace(/[\s\+]/g, "")}?text=${message}`,
+                            "_blank",
+                            "noopener,noreferrer",
+                          );
+                        }}
                         style={{
-                          textDecoration: "none",
                           fontSize: "12px",
                           color: "#25D366",
                           display: "flex",
                           alignItems: "center",
                           gap: "4px",
+                          background: "transparent",
+                          border: "none",
+                          padding: 0,
+                          cursor: "pointer",
                         }}
                       >
-                        💬 Scrivi al cliente su WhatsApp
-                      </a>
+                        💬 Invia promemoria ordine su WhatsApp
+                      </button>
                     </div>
                   </div>
                 );

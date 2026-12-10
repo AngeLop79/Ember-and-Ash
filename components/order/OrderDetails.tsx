@@ -8,6 +8,7 @@ import { formatFulfillmentDate } from "@/lib/orderDate";
 import { ORDER_TYPES, PAYMENT_METHODS, orderStatusLabel } from "@/lib/orderDisplay";
 import type { OrderDetails as Order } from "@/lib/orders";
 import RefreshOrder from "@/components/order/RefreshOrder";
+import { useFeatureStore } from "@/store/featureStore";
 
 export default function OrderDetails({
   order,
@@ -17,6 +18,7 @@ export default function OrderDetails({
   staff?: boolean;
 }) {
   const router = useRouter();
+  const onlinePaymentsAvailable = useFeatureStore((state) => state.onlinePaymentsAvailable);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [checkingPayment, setCheckingPayment] = useState(false);
 
@@ -85,6 +87,11 @@ export default function OrderDetails({
       setCheckingPayment(false);
     }
   };
+  const canPayOnline =
+    (onlinePaymentsAvailable || order.onlinePayment) &&
+    order.paymentStatus !== "paid" &&
+    order.status !== "cancelled" &&
+    !staff;
 
   return (
     <article className="card" style={{ padding: "clamp(18px, 4vw, 32px)", overflowWrap: "anywhere" }}>
@@ -120,9 +127,11 @@ export default function OrderDetails({
             ? "ORDINE ANNULLATO"
             : order.onlinePayment
               ? "PAGAMENTO ONLINE IN ATTESA"
-              : "DA PAGARE IN CASSA"}
+              : onlinePaymentsAvailable
+                ? "DA PAGARE · ONLINE O IN CASSA"
+                : "DA PAGARE IN CASSA"}
       </p>
-      {order.onlinePayment && order.paymentStatus !== "paid" && order.status !== "cancelled" && !staff && (
+      {canPayOnline && (
         <div style={{ marginTop: "12px" }}>
           <button
             type="button"
@@ -132,15 +141,17 @@ export default function OrderDetails({
           >
             {checkingPayment ? "Verifica in corso..." : "Completa pagamento online"}
           </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={checkingPayment}
-            onClick={() => void checkPayment()}
-            style={{ marginLeft: "8px" }}
-          >
-            Aggiorna esito
-          </button>
+          {order.onlinePayment && (
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={checkingPayment}
+              onClick={() => void checkPayment()}
+              style={{ marginLeft: "8px" }}
+            >
+              Aggiorna esito
+            </button>
+          )}
           {paymentMessage && <p role="status" style={{ marginTop: "10px" }}>{paymentMessage}</p>}
         </div>
       )}

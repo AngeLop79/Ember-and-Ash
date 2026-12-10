@@ -99,6 +99,12 @@ Il telefono è obbligatorio e viene normalizzato con prefisso italiano fisso `+3
 
 Quando `WHATSAPP_ORDER_NOTIFICATIONS_ENABLED=true` e la configurazione server è completa, la casella per inviare il riepilogo dell'ordine su WhatsApp è preselezionata al checkout; il cliente può deselezionarla. La configurazione server resta necessaria e non viene aggirata dal flag selezionato nel browser.
 
+Nella lista ordini dell'area admin, **Invia promemoria ordine su WhatsApp**
+prepara un messaggio diverso in base allo stato del pagamento e include il link
+protetto all'ordine. Il cliente deve accedere al proprio account; se l'ordine è
+ancora da pagare e i pagamenti SumUp sono attivi, può pagarlo dalla pagina
+dell'ordine.
+
 Ogni nuovo ordine richiede una sessione cliente e viene associato all'identificativo verificato dal server, mai all'email fornita nel modulo. I collegamenti **Ordini** e **I miei ordini** e le relative pagine sono disponibili solo dopo l'accesso; dal carrello un utente non autenticato viene indirizzato al login prima del checkout. `/tracking` mostra automaticamente **I miei ordini**, con schede responsive, dettagli, aggiornamento manuale degli stati e paginazione. Anche la ricerca di un singolo ordine associato richiede il proprietario. Gli ordini precedenti restano invariati e ricercabili per codice: non vengono attribuiti automaticamente a nessun account.
 
 Le richieste di salvataggio usano una chiave di idempotenza: ripetere la stessa richiesta non crea un secondo ordine o un secondo messaggio. Il server rifiuta il riutilizzo della chiave con contenuti diversi.

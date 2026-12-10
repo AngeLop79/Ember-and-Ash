@@ -69,3 +69,37 @@ test("WhatsApp reservation text retains details without emoji", () => {
   assert.match(text, /Ospiti: 4/);
   assert.match(text, /Richieste speciali: Vicino alla finestra/);
 });
+
+test("admin reminder gives an unpaid customer the protected order and SumUp link", () => {
+  const text = decodeURIComponent(exports.buildAdminOrderReminderMessage(
+    {
+      customerName: "Mario Rossi",
+      orderNumber: "A-123",
+      total: 1250,
+      paymentStatus: "pending",
+    },
+    "https://example.test/orders/EA-123",
+    true,
+  ));
+  assert.match(text, /Ciao \*Mario Rossi\*/);
+  assert.match(text, /\*#A-123\* \(12,50\u00a0€\)/);
+  assert.match(text, /eventualmente pagarlo online con carta/);
+  assert.match(text, /https:\/\/example\.test\/orders\/EA-123/);
+});
+
+test("admin reminder for a paid order gives the receipt link without inviting payment", () => {
+  const text = decodeURIComponent(exports.buildAdminOrderReminderMessage(
+    {
+      customerName: "Mario Rossi",
+      orderNumber: "A-123",
+      total: 1250,
+      paymentStatus: "paid",
+    },
+    "https://example.test/orders/EA-123",
+    true,
+  ));
+  assert.match(text, /\*#A-123\* \(Pagato\)/);
+  assert.match(text, /riepilogo e il codice per saltare la fila/);
+  assert.doesNotMatch(text, /eventualmente pagarlo online/);
+  assert.match(text, /https:\/\/example\.test\/orders\/EA-123/);
+});
