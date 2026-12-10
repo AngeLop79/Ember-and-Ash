@@ -17,11 +17,33 @@ const bodyFont = DM_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.sagradelmaiale.it"),
   title: "XIII Sagra del Maiale",
   description:
     "XIII Sagra del Maiale, organizzata dall'Associazione I Ragazzi del Sole. Scopri i sapori della cucina calabrese ed effettua un preordine online.",
   icons: {
     icon: "/favicon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "it_IT",
+    siteName: "XIII Sagra del Maiale",
+    title: "XIII Sagra del Maiale",
+    description:
+      "Preordina online i piatti della Sagra del Maiale organizzata dall'Associazione I Ragazzi del Sole.",
+    images: [
+      {
+        url: "/images/layout/salsiccia.jpeg",
+        alt: "Salsiccia della Sagra del Maiale",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "XIII Sagra del Maiale",
+    description:
+      "Preordina online i piatti della Sagra del Maiale organizzata dall'Associazione I Ragazzi del Sole.",
+    images: ["/images/layout/salsiccia.jpeg"],
   },
 };
 
