@@ -147,8 +147,9 @@ export async function confirmSumUpCheckout(checkoutId: string): Promise<SumUpChe
     await getDb().query(
       `UPDATE orders
        SET payment_status = 'paid', paid_at = COALESCE(paid_at, NOW()),
-           received_payment_method = 'card'
-       WHERE id = $1 AND payment_status <> 'paid'`,
+           received_payment_method = 'card', online_payment_requested = TRUE,
+           status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END
+       WHERE id = $1`,
       [order.id],
     );
   }

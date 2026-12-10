@@ -851,29 +851,10 @@ export default function OrderPage() {
                       className="order-action-row"
                       style={{
                         display: "flex",
+                        flexDirection: "column",
                         gap: "12px",
-                        justifyContent: "space-between",
-                        flexWrap: "wrap",
                       }}
                     >
-                      <button
-                        onClick={handleWhatsApp}
-                        style={{
-                          padding: "12px 24px",
-                          borderRadius: "10px",
-                          fontSize: "14px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          background: "#25D366",
-                          color: "white",
-                          border: "none",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                        }}
-                      >
-                        <MessageCircle size={16} /> Ordina su WhatsApp
-                      </button>
                       <button
                         onClick={() => {
                           if (!isAuthenticated) {
@@ -900,9 +881,30 @@ export default function OrderPage() {
                           padding: "12px 32px",
                           borderRadius: "10px",
                           fontSize: "14px",
+                          width: "100%",
                         }}
                       >
                         Continua →
+                      </button>
+                      <button
+                        onClick={handleWhatsApp}
+                        style={{
+                          padding: "12px 24px",
+                          borderRadius: "10px",
+                          fontSize: "14px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          background: "#25D366",
+                          color: "white",
+                          border: "none",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "8px",
+                          width: "100%",
+                        }}
+                      >
+                        <MessageCircle size={16} /> Ordina su WhatsApp
                       </button>
                     </div>
                   </div>
@@ -1166,9 +1168,12 @@ export default function OrderPage() {
                         color: "#F5EDD8",
                       }}
                     >
-                      <strong style={{ display: "block", marginBottom: "4px" }}>
-                        Paga online e salta la fila
-                      </strong>
+                      <span style={{ display: "block", marginBottom: "4px" }}>
+                        Paga online e{" "}
+                        <strong style={{ color: "#D4A843", fontWeight: 800 }}>
+                          salta la fila
+                        </strong>
+                      </span>
                       <span style={{ fontSize: "13px", color: "#8A7566" }}>
                         Apple Pay, Google Pay o carta tramite SumUp
                       </span>
