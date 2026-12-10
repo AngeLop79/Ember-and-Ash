@@ -33,8 +33,8 @@ export const metadata: Metadata = {
       "Preordina online i piatti della Sagra del Maiale organizzata dall'Associazione I Ragazzi del Sole.",
     images: [
       {
-        url: "/images/layout/salsiccia.jpeg",
-        alt: "Salsiccia della Sagra del Maiale",
+        url: "/images/layout/Logo.jpg",
+        alt: "Logo della XIII Sagra del Maiale",
       },
     ],
   },
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     title: "XIII Sagra del Maiale",
     description:
       "Preordina online i piatti della Sagra del Maiale organizzata dall'Associazione I Ragazzi del Sole.",
-    images: ["/images/layout/salsiccia.jpeg"],
+    images: ["/images/layout/Logo.jpg"],
   },
 };
 
