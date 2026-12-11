@@ -61,7 +61,8 @@ export async function getAllOrderDetails(): Promise<OrderDetails[]> {
   const result = await getDb().query<OrderDetails>(
     `${ORDER_DETAILS_QUERY}
      GROUP BY o.id
-     ORDER BY o.created_at ASC, o.id ASC`,
+     ORDER BY o.fulfillment_date ASC, o.pickup_time ASC NULLS LAST,
+       o.created_at ASC, o.id ASC`,
   );
   return result.rows;
 }

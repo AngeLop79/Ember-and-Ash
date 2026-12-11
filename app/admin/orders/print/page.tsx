@@ -29,7 +29,7 @@ export default async function PrintOrdersPage() {
           <p className={styles.eyebrow}>XIII Sagra del Maiale</p>
           <h1>Riepilogo completo ordini</h1>
           <p className={styles.generated}>
-            Generato il {generatedAt} · {orders.length} ordini · Dal più vecchio al più recente
+            Generato il {generatedAt} · {orders.length} ordini · Ordinati per data di ritiro e orario
           </p>
           <p className={styles.note}>
             Sono inclusi anche gli ordini annullati, segnalati nel dettaglio.
@@ -48,6 +48,8 @@ export default async function PrintOrdersPage() {
           {orders.map((order, index) => {
             const paymentMethod = order.receivedPaymentMethod ?? order.paymentMethod;
             const isPaid = order.paymentStatus === "paid";
+            const pickupTimeLabel = order.pickupTime
+              ?? (order.type === "pickup" ? "NON INDICATO" : "NON PREVISTO");
 
             return (
               <article className={styles.order} key={order.id}>
@@ -64,14 +66,10 @@ export default async function PrintOrdersPage() {
                     <span className={`${styles.payment} ${isPaid ? styles.paid : styles.unpaid}`}>
                       {isPaid ? "PAGATO" : "NON PAGATO"}
                     </span>
-                    {order.type === "pickup" && (
-                      <span className={styles.pickupTime}>
-                        <span className={styles.pickupLabel}>ORARIO DI RITIRO</span>
-                        <strong className={styles.pickupValue}>
-                          {order.pickupTime || "NON INDICATO"}
-                        </strong>
-                      </span>
-                    )}
+                    <span className={styles.pickupTime}>
+                      <span className={styles.pickupLabel}>ORARIO DI RITIRO</span>
+                      <strong className={styles.pickupValue}>{pickupTimeLabel}</strong>
+                    </span>
                   </div>
                 </header>
 
