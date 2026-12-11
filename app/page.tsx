@@ -161,7 +161,7 @@ export default function HomePage() {
             lineHeight: 1.5,
           }}>
             Le ordinazioni chiudono alle{" "}
-            <strong style={{ color: "#D4A843" }}>19:00 del 12 Dicembre</strong>
+            <strong style={{ color: "#D4A843" }}>17:00 del 12 Dicembre</strong>
           </p>
           <p className="home-organizer" style={{ marginTop: "18px" }}>
             Associazione I Ragazzi del Sole
