@@ -219,6 +219,16 @@ test("customer accounts, ownership, pagination, idempotence and session revocati
       assert.equal(response.status, 200);
       response = await fetch(`${base}/orders/${order.id}`, { headers: { Cookie: staffCookie } });
       assert.equal(response.status, 200);
+      response = await fetch(`${base}/orders/${order.id}`, {
+        headers: { Cookie: `${staffCookie}; ${secondDevice}` },
+      });
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /Tutti i miei ordini/);
+      response = await fetch(`${base}/orders/${order.id}`, {
+        headers: { Cookie: `${staffCookie}; ${b.cookie}` },
+      });
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /Torna alla cassa/);
       response = await fetch(`${base}/api/admin/orders/${order.id}/cash`, {
         method: "POST", headers: { ...headers, Cookie: staffCookie, Origin: "https://evil.invalid" },
         body: JSON.stringify({ action: "collect" }),

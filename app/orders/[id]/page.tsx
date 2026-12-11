@@ -16,13 +16,19 @@ export default async function OrderPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const staff = isValidAdminSession((await cookies()).get(ADMIN_SESSION_COOKIE)?.value);
-  const user = staff ? null : await getCustomer();
-  if (!staff && (!user || !normalizeItalianPhone(user.phone))) {
+  const adminSessionValid = isValidAdminSession(
+    (await cookies()).get(ADMIN_SESSION_COOKIE)?.value,
+  );
+  const user = await getCustomer();
+  const customerHasPhone = Boolean(user && normalizeItalianPhone(user.phone));
+  if (!adminSessionValid && !customerHasPhone) {
     redirect(`/auth?next=${encodeURIComponent(`/orders/${id}`)}`);
   }
   let order = await getOrderDetails(id);
-  if (!order || (!staff && order.customerId !== user?.id)) notFound();
+  if (!order) notFound();
+  const customerOwnsOrder = Boolean(customerHasPhone && user && order.customerId === user.id);
+  const staff = adminSessionValid && !customerOwnsOrder;
+  if (!staff && !customerOwnsOrder) notFound();
   if (
     query.payment === "return" &&
     order.onlinePayment &&
