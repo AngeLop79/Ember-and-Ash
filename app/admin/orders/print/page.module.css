@@ -71,6 +71,7 @@
 
 .orderHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding-bottom: 10px;
@@ -92,6 +93,7 @@
 
 .identity {
   flex: 1;
+  min-width: 180px;
 }
 
 .identity h2 {
@@ -111,6 +113,42 @@
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.orderBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pickupTime {
+  display: flex;
+  min-width: 126px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 10px;
+  border: 2px solid #24546a;
+  border-radius: 4px;
+  background: #edf5f8;
+  color: #173c4d;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pickupLabel {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pickupValue {
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.1;
 }
 
 .paid {
@@ -315,7 +353,8 @@
 
   .order,
   .sequence,
-  .payment {
+  .payment,
+  .pickupTime {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

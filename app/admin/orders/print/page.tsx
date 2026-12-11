@@ -60,9 +60,19 @@ export default async function PrintOrdersPage() {
                       {ORDER_TYPES[order.type]}
                     </p>
                   </div>
-                  <span className={`${styles.payment} ${isPaid ? styles.paid : styles.unpaid}`}>
-                    {isPaid ? "PAGATO" : "NON PAGATO"}
-                  </span>
+                  <div className={styles.orderBadges}>
+                    <span className={`${styles.payment} ${isPaid ? styles.paid : styles.unpaid}`}>
+                      {isPaid ? "PAGATO" : "NON PAGATO"}
+                    </span>
+                    {order.type === "pickup" && (
+                      <span className={styles.pickupTime}>
+                        <span className={styles.pickupLabel}>ORARIO DI RITIRO</span>
+                        <strong className={styles.pickupValue}>
+                          {order.pickupTime || "NON INDICATO"}
+                        </strong>
+                      </span>
+                    )}
+                  </div>
                 </header>
 
                 <div className={styles.details}>
@@ -72,7 +82,6 @@ export default async function PrintOrdersPage() {
                     <p>Telefono: {order.phone || "Non disponibile"}</p>
                     <p>Stato ordine: {orderStatusLabel(order.status, order.type)}</p>
                     <p>Data di evasione: {formatFulfillmentDate(order.fulfillmentDate)}</p>
-                    {order.pickupTime && <p>Orario di ritiro: {order.pickupTime}</p>}
                     <p>
                       {order.receivedPaymentMethod ? "Incassato tramite" : "Metodo indicato"}:{" "}
                       {PAYMENT_METHODS[paymentMethod]}
