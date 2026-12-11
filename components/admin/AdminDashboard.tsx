@@ -15,6 +15,7 @@ import {
   XCircle,
   Bell,
   Flame,
+  Printer,
   Trash2,
 } from "lucide-react";
 import { CATEGORIES, MENU_ITEMS } from "@/lib/data";
@@ -727,6 +728,16 @@ export default function AdminDashboard() {
             Sessione staff attiva. Carica gli ordini per consultare i dati aggiornati.
           </p>
           <Link href="/admin/cash" className="btn-ember">Apri cassa e ritiro</Link>
+          <Link
+            href="/admin/orders/print"
+            target="_blank"
+            rel="noreferrer"
+            className="btn-ghost"
+            style={{ padding: "12px 20px", borderRadius: "8px", textDecoration: "none" }}
+          >
+            <Printer size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} />
+            Stampa riepilogo completo
+          </Link>
           <button
             onClick={loadOrders}
             disabled={loadingOrders}

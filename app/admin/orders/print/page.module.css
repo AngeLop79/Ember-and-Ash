@@ -1,0 +1,322 @@
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+  background: #fff;
+  color: #1a1a1a;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid #333;
+}
+
+.header h1 {
+  margin: 4px 0 8px;
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.eyebrow {
+  color: #6a3b1a;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.generated,
+.note {
+  margin-top: 5px;
+  font-size: 13px;
+}
+
+.note {
+  color: #555;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.backLink {
+  color: #59351d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.orders {
+  display: grid;
+  gap: 14px;
+}
+
+.order {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  border: 1px solid #999;
+  border-left: 5px solid #6a3b1a;
+  border-radius: 5px;
+  padding: 14px 16px;
+}
+
+.orderHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ccc;
+}
+
+.sequence {
+  display: inline-flex;
+  flex: 0 0 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #eee5db;
+  color: #4b2b17;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.identity {
+  flex: 1;
+}
+
+.identity h2 {
+  font-size: 19px;
+}
+
+.identity p {
+  margin-top: 3px;
+  color: #444;
+  font-size: 12px;
+}
+
+.payment {
+  padding: 7px 10px;
+  border: 2px solid;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.paid {
+  border-color: #17653a;
+  color: #14532d;
+}
+
+.unpaid {
+  border-color: #a32020;
+  color: #8a1717;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.6fr);
+  gap: 20px;
+  padding: 12px 0;
+}
+
+.details h3 {
+  margin-bottom: 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.customer p {
+  margin-top: 3px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.customerName {
+  font-size: 15px !important;
+  font-weight: 700;
+}
+
+.items {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+}
+
+.items li {
+  padding-left: 2px;
+  font-size: 13px;
+}
+
+.itemRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.itemRow > span:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.itemNote {
+  margin: 3px 0 0;
+  color: #444;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.orderFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 9px;
+  border-top: 1px solid #ccc;
+  font-size: 13px;
+}
+
+.orderFooter strong {
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 32px 0;
+  font-size: 16px;
+}
+
+.page :global(.print-summary-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 5px;
+  background: #6a3b1a;
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (max-width: 650px) {
+  .page {
+    padding: 20px 14px 32px;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
+
+  .details {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .itemRow {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .itemRow > span:last-child {
+    text-align: left;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  :global(html),
+  :global(body) {
+    width: auto;
+    overflow: visible;
+    background: #fff !important;
+    color: #000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  :global(body.grain::after) {
+    display: none !important;
+  }
+
+  .page {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .header {
+    margin-bottom: 16px;
+  }
+
+  .header h1 {
+    font-size: 24px;
+  }
+
+  .orders {
+    display: block;
+  }
+
+  .order {
+    margin-bottom: 9px;
+    padding: 10px 12px;
+  }
+
+  .generated,
+  .note,
+  .identity p,
+  .customer p,
+  .items li,
+  .itemNote,
+  .orderFooter {
+    font-size: 10pt;
+  }
+
+  .customerName {
+    font-size: 12pt !important;
+  }
+
+  .orderFooter strong {
+    font-size: 13pt;
+  }
+
+  .orderHeader,
+  .details,
+  .orderFooter {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-summary-actions,
+  .backLink {
+    display: none !important;
+  }
+
+  .order,
+  .sequence,
+  .payment {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

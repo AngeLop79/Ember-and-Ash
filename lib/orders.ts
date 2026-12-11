@@ -6,6 +6,7 @@ export type OrderDetails = {
   publicCode: string;
   customerId: string | null;
   customer: string;
+  phone: string | null;
   status: OrderStatus;
   type: "delivery" | "pickup" | "dine-in";
   pickupTime: string | null;
@@ -14,6 +15,7 @@ export type OrderDetails = {
   subtotal: number;
   deliveryFee: number;
   paymentStatus: "pending" | "paid" | "failed";
+  paymentMethod: "card" | "cash" | "transfer";
   onlinePayment: boolean;
   sumupCheckoutId: string | null;
   paidAt: Date | null;
@@ -30,11 +32,9 @@ export type OrderDetails = {
   }[];
 };
 
-export async function getOrderDetails(id: string): Promise<OrderDetails | null> {
-  const result = await getDb().query<OrderDetails>(
-    `SELECT o.id, o.public_code AS "publicCode", o.customer_id AS "customerId",
-      o.customer_name AS customer, o.status, o.order_type AS type, o.total, o.subtotal,
-      o.pickup_time AS "pickupTime",
+const ORDER_DETAILS_QUERY = `SELECT o.id, o.public_code AS "publicCode", o.customer_id AS "customerId",
+      o.customer_name AS customer, o.customer_phone AS phone, o.status, o.order_type AS type, o.total, o.subtotal,
+      o.payment_method AS "paymentMethod", o.pickup_time AS "pickupTime",
       to_char(o.fulfillment_date, 'YYYY-MM-DD') AS "fulfillmentDate",
       o.delivery_fee AS "deliveryFee", o.payment_status AS "paymentStatus",
       o.online_payment_requested AS "onlinePayment",
@@ -46,9 +46,22 @@ export async function getOrderDetails(id: string): Promise<OrderDetails | null> 
         'name', i.name, 'quantity', i.quantity, 'unitPrice', i.unit_price, 'notes', i.notes,
         'accessories', i.accessories
       ) ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
-     FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
+     FROM orders o LEFT JOIN order_items i ON i.order_id = o.id`;
+
+export async function getOrderDetails(id: string): Promise<OrderDetails | null> {
+  const result = await getDb().query<OrderDetails>(
+    `${ORDER_DETAILS_QUERY}
      WHERE o.id = $1 GROUP BY o.id`,
     [id.toUpperCase()],
   );
   return result.rows[0] ?? null;
+}
+
+export async function getAllOrderDetails(): Promise<OrderDetails[]> {
+  const result = await getDb().query<OrderDetails>(
+    `${ORDER_DETAILS_QUERY}
+     GROUP BY o.id
+     ORDER BY o.created_at ASC, o.id ASC`,
+  );
+  return result.rows;
 }
